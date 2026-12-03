@@ -92,7 +92,7 @@ git diff origin/$BASE_BRANCH...HEAD
 - **Mixed concerns**: a refactor, a behavior change, and a migration in one PR. Name each part and suggest one PR per part
 - **Noise**: debug output, commented-out code, unrelated formatting or renames. List each with `file:line`
 
-Report the warnings in one short block and continue. The user decides whether to split or clean up.
+Report the warnings in one short block and continue. The user decides whether to split or clean up. Keep the `--numstat` output: the description's Size section is built from it.
 
 ## 5. Gather context
 
@@ -138,6 +138,12 @@ Classify it as Bug, New Feature, Enhancement, or Chore, then:
 
 [Links that give a reviewer the full picture: the ticket, a dashboard, related PRs, the product spec, a design doc, a Slack thread. One per line with a short label.]
 
+## Size (only if applicable)
+
+| Category | Added | Deleted |
+|----------|------:|--------:|
+| [category picked for this PR] | [N] | [N] |
+
 ## Decisions (only if applicable)
 
 - [Decision] — [why: solves X / improves Y / forced by Z]
@@ -154,6 +160,8 @@ Classify it as Bug, New Feature, Enhancement, or Chore, then:
 ```
 
 Be short. Cut anything the diff already shows.
+
+**Size** tells the reviewer where the review effort goes before they open the diff. Build it from the step 4 `--numstat`. Pick 2-5 categories that fit this PR, not a fixed list: `code / tests / docs` for a feature, `moved unchanged / refactored / new behavior` for a refactor, `schema / backfill / app code` for a migration. Name each category by how it must be read, so careful-read lines and skim lines stand apart. Lockfiles, generated code, snapshots, and vendored files get their own row marked as skippable, so the rows still sum to the diff total. Split a file that mixes categories by its hunks; `git diff --color-moved` shows moved blocks. Omit the section when the whole diff falls into one category.
 
 **Decisions** is the heart of it: the meaningful choices and the reason for each, one line as `decision — why`. The "why" has to add what the code can't (it solves a problem, it was forced by a constraint, it beat a specific alternative). No implementation detail. No decisions, no section.
 

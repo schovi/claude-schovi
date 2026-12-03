@@ -5,6 +5,11 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## schovi [1.27.0] - 2026-10-22
+
+### Added
+- `publish` adds a Size section to the PR description: added and deleted lines split into 2-5 categories picked for that PR (`code / tests / docs`, `moved / refactored / new behavior`, ...), with generated and vendored files in a skippable row. Omitted when the whole diff is one category
+
 ## codex [1.3.0] - 2026-10-20
 
 ### Changed
