@@ -5,6 +5,16 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## schovi [1.28.0] - 2026-12-03
+
+### Added
+- `plugins/schovi/references/writing.md`: shared rules for text posted for other people (point first, no praise or filler, weight in the sentence). `feedback`, `address`, and `publish` follow it
+- `feedback` posts your own dictated comments in your words, unmarked; AI-drafted comments start with `🤖`
+
+### Changed
+- `feedback` review body opens with an AI-review disclosure and the outcome, no praise or recap
+- `feedback` approves by default when every finding is optional; with any Must/Should Fix it asks the user (`--auto` sends `COMMENT`)
+
 ## schovi [1.27.0] - 2026-10-22
 
 ### Added

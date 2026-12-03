@@ -181,6 +181,8 @@ mutation($threadId:ID!){
 }' -F threadId=<thread node id>
 ```
 
+Every reply follows `../../references/writing.md`: the change or the reason first, no thanks, no praise for the comment.
+
 Do not resolve SKIP items — reply with the open question (e.g. "left open: needs a product decision on X") and leave them unresolved for a human. A FIX whose change didn't land or whose validation failed drops to SKIP with the reason — never resolve it.
 
 For CI: after the push, re-check and report:

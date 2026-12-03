@@ -50,7 +50,7 @@ Reviewer mode reads two things from the invocation: the **target PR** and the **
 
 **Instructions** (free text, the way the user normally writes them):
 - A selection of findings from the prior review: "do it for findings 1) 2) 4), skip 3)". Map numbers to the most recent review output in context.
-- Free-form comments the user dictates directly: "add a comment on auth.ts:42 saying X" — treated the same as a finding, no review required.
+- **Your own comments**: "add my comment on auth.ts:42: X", "also say from me: X". Anything the user dictates is theirs, with or without a review in context. Mark each comment `own` or `ai` here; Phase 3 keeps them apart.
 - Tone / emphasis hints: "flag the optional ones", "5 is super important".
 - Delivery override: default is a single batched review; honor "post them individually" / "just separate comments" → `INDIVIDUAL` mode.
 - Verdict hint: "request changes", "approve", or none → see Phase 3.
@@ -89,10 +89,9 @@ Inline comments can only land on lines that appear in the PR diff. If a finding 
 
 ### Phase 3: Draft and Decide Delivery
 
-**Voice** (this is the point of the skill — match how the user writes):
-- Short, plain, human. One thought per comment. No preamble, no "Great work, however...".
-- Write as a peer leaving a quick note, not a report. Contractions are fine.
-- **Optional / non-blocking** suggestions: say so in the sentence, naturally — "Not blocking, but you could..." / "Minor: ...". No rigid `nit:` prefix unless the user wants one.
+**Voice** (this is the point of the skill): read `../../references/writing.md` and follow it. On top of that:
+- One thought per comment. Write as a peer leaving a quick note, not a report. Contractions are fine.
+- **Optional / non-blocking** suggestions: say so in the sentence, naturally: "Not blocking, but you could..." / "Minor: ...". No rigid `nit:` prefix unless the user wants one.
 - **Concrete code changes**: where the fix is a specific small edit, add a GitHub suggestion block so the author can apply it in one click:
 
   ````markdown
@@ -105,16 +104,30 @@ Inline comments can only land on lines that appear in the PR diff. If a finding 
 
   Only use a suggestion block when you know the exact replacement for those lines. Don't guess.
 
+**Own vs AI comments.** A reader must see which comments the user wrote and which an AI drafted.
+- **Own**: post in the user's words. Fix typos and grammar only, never rephrase or soften. No marker.
+- **AI**: start the body with `🤖 `. Every AI comment carries it, also in `INDIVIDUAL` mode and in output-only text.
+
+**General body** (reviewer mode): no praise, no recap of what the PR does.
+- The AI part opens with a disclosure and the outcome. Then only AI findings with no line to anchor to.
+- The user's own general comments come after it, as a separate paragraph, unmarked.
+- With no AI comments at all, drop the disclosure. The body is the user's text only.
+
+```
+🤖 AI-assisted review: mechanical pass over the diff (correctness, security, performance), not a product or domain read. 2 optional notes inline, nothing blocks merge.
+
+Let's ship this behind the flag first, then flip it after the demo.
+```
+
 **Delivery mode** (default `BATCHED`, unless the user asked for individual):
 - `BATCHED` — all inline + general feedback in one review object, one notification, carries the verdict. Preferred.
 - `INDIVIDUAL` — each comment posted on its own. A verdict, if any, still goes through a final review submission (GitHub attaches verdicts only to reviews).
 
-**Verdict** (only for the review object):
-- `COMMENT` — default. Neutral feedback, no approval state.
-- `REQUEST_CHANGES` — when the user flags it ("request changes") or the findings clearly block merge.
-- `APPROVE` — when the user says the PR is good and these are just minor notes.
-
-Never pick `APPROVE` or `REQUEST_CHANGES` on your own; default to `COMMENT` unless the user signals otherwise.
+**Verdict** (only for the review object). The user's explicit verdict always wins. Without one:
+- Own comments count with the weight the user gives them; unstated means optional.
+- **No findings, or only optional ones** (Consider, Minor, Not blocking) → `APPROVE`. Low-priority notes never hold a PR.
+- **Any Must Fix or Should Fix** → the user decides. Propose `COMMENT` in the preview and ask which verdict to send. Under `--auto`, send `COMMENT`.
+- Never pick `REQUEST_CHANGES` on your own.
 
 ### Phase 4: Preview and Confirm
 
@@ -123,15 +136,16 @@ Posting to a PR is outward-facing and hard to undo. Show the full draft and wait
 Under `--auto` (flag or waiver phrase): print the same draft as a record, then go straight to Phase 5 in the same turn. The verdict rule from Phase 3 still holds.
 
 ```
-Feedback for owner/repo#123  ·  mode: batched  ·  verdict: REQUEST_CHANGES
+Feedback for owner/repo#123  ·  mode: batched  ·  verdict: REQUEST_CHANGES (you asked)
 
 Inline (3)
-  src/auth.ts:42        Token isn't checked for expiry before use.
-  src/auth.ts:88        Minor: this branch is unreachable, drop it. [suggestion]
-  src/api/users.ts:15   Reply → thread "n+1 query" (replying to @alice)
+  src/auth.ts:42        [ai]  🤖 Token isn't checked for expiry before use.
+  src/auth.ts:88        [ai]  🤖 Minor: this branch is unreachable, drop it. [suggestion]
+  src/api/users.ts:15   [own] Reply → thread "n+1 query" (replying to @alice)
 
-General (1)
-  Overall solid. Two auth gaps below block merge; the rest are optional.
+General (2)
+  [ai]  🤖 AI-assisted review: mechanical pass over the diff, not a product read. Two auth gaps block merge, the rest is optional.
+  [own] Let's ship this behind the flag first.
 
 Skipped: finding 3 (out of diff, can't inline) → folded into general comment.
 
@@ -150,12 +164,12 @@ Resolve `<owner>`, `<repo>`, `<number>` from the PR target.
 gh api repos/<owner>/<repo>/pulls/<number>/reviews --input - <<'EOF'
 {
   "event": "REQUEST_CHANGES",
-  "body": "Overall solid. Two auth gaps below block merge; the rest are optional.",
+  "body": "🤖 AI-assisted review: mechanical pass over the diff, not a product read. Two auth gaps block merge, the rest is optional.",
   "comments": [
     { "path": "src/auth.ts", "line": 42, "side": "RIGHT",
-      "body": "Token isn't checked for expiry before use." },
+      "body": "🤖 Token isn't checked for expiry before use." },
     { "path": "src/auth.ts", "start_line": 85, "line": 88, "side": "RIGHT",
-      "body": "Minor: this branch is unreachable.\n\n```suggestion\n  return null;\n```" }
+      "body": "🤖 Minor: this branch is unreachable.\n\n```suggestion\n  return null;\n```" }
   ]
 }
 EOF
@@ -169,11 +183,11 @@ EOF
 # One inline comment (needs the head commit SHA)
 gh api repos/<owner>/<repo>/pulls/<number>/comments --input - <<'EOF'
 { "path": "src/auth.ts", "line": 42, "side": "RIGHT",
-  "commit_id": "<headRefOid>", "body": "Token isn't checked for expiry before use." }
+  "commit_id": "<headRefOid>", "body": "🤖 Token isn't checked for expiry before use." }
 EOF
 
 # A general conversation comment (no verdict)
-gh pr comment <PR> --body "Overall solid. See inline notes."
+gh pr comment <PR> --body "🤖 AI-assisted review: mechanical pass over the diff. See inline notes."
 
 # The verdict, when requested
 gh api repos/<owner>/<repo>/pulls/<number>/reviews --input - <<'EOF'
@@ -185,7 +199,7 @@ EOF
 
 ```bash
 gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment_id>/replies \
-  -f body="Good call — switched to a single batched query."
+  -f body="Switched to a single batched query in abc1234."
 ```
 
 After posting, show what landed:
@@ -197,7 +211,7 @@ https://github.com/owner/repo/pull/123
 
 ### Phase 5b: Output-only (no PR given)
 
-Print the drafted comments grouped by inline / general / replies, each with its `file:line` and optional/blocking flag, in the same voice they'd be posted in. The user can paste them or re-run with a PR link. Nothing is sent.
+Print the drafted comments grouped by inline / general / replies, each with its `file:line`, optional/blocking flag, and `own`/`ai` source, in the same voice they'd be posted in. The user can paste them or re-run with a PR link. Nothing is sent.
 
 ---
 
@@ -249,7 +263,7 @@ This is the part that must not bluff. Draft from real evidence only:
 - **Thread is outdated / file changed but the link to this comment is fuzzy** → describe what changed without overclaiming: `Reworked this block in abc1234 — the validation now runs before the write. Let me know if that covers it.`
 - **No evidence found** → do not write "Done". Either leave a neutral reply (`Looking into this — haven't addressed it yet.`) or, better, ask the user what to say for that thread. Never assert a fix that isn't in the diff.
 
-Voice rules from Phase 3 apply: short, human, peer-level.
+Voice rules from Phase 3 apply: `../../references/writing.md`, short, peer-level.
 
 ### A4: Preview, confirm, post
 
@@ -294,6 +308,14 @@ Reviewer flow, in the user's own words after a review:
 /schovi:feedback #123
 Inline where it maps to a line, general otherwise. Short, human, flag the
 optional ones. Do findings 1) 2) 4) — 5 is super important — and request changes.
+```
+
+Mixing in your own comments (posted in your words, no 🤖):
+
+```
+/schovi:feedback #123
+Findings 1) and 3). Add my comment on api.ts:20: "we already have a retry
+helper in lib/http, use that". General from me: ship behind the flag first.
 ```
 
 Author flow, after pushing fixes for a change request:

@@ -117,6 +117,8 @@ related PR, spec, design doc) so reviewers have context.
 
 ## 6. Write the description
 
+Follow `../../references/writing.md` for every sentence.
+
 **The reviewer reads the code.** So the description does not explain how the code works or which files changed. It carries what a reader cannot recover from the diff: what was decided, and why.
 
 **Describe the final state, never the evolution.** "The API returns paginated results", not "changed the API to return paginated results". This matters most in UPDATE mode: rewrite the description from scratch for the code as it now stands. No "we changed X to Y", no "updated A to B".
