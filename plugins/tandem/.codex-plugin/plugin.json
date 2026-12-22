@@ -1,0 +1,40 @@
+{
+  "name": "tandem",
+  "version": "1.0.0",
+  "description": "Claude Code and Codex run each other as subagents: start, follow up, wait, read, and stop, with live models and usage limits, plus a cross-model review skill",
+  "author": {
+    "name": "David Schovanec",
+    "email": "schovi@users.noreply.github.com",
+    "url": "https://github.com/schovi"
+  },
+  "homepage": "https://github.com/schovi/claude-schovi",
+  "repository": "https://github.com/schovi/claude-schovi",
+  "license": "MIT",
+  "keywords": [
+    "subagents",
+    "delegation",
+    "code-review",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Tandem",
+    "shortDescription": "Run Claude Code as a subagent of Codex, and the other way around",
+    "longDescription": "A local MCP server that starts the other coding agent in its own session, sends follow-ups, and returns the answer or the whole conversation. It lists the current models and efforts, and warns when one agent runs low on its usage limit. Tasks are read-only unless the caller allows writes.",
+    "developerName": "David Schovanec",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/schovi/claude-schovi",
+    "privacyPolicyURL": "https://github.com/schovi/claude-schovi",
+    "termsOfServiceURL": "https://github.com/schovi/claude-schovi",
+    "defaultPrompt": [
+      "Use $second-opinion to get a review of this branch from Claude."
+    ],
+    "brandColor": "#F9A03F",
+    "screenshots": []
+  }
+}

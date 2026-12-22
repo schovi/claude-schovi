@@ -5,6 +5,12 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## tandem [1.0.0] - 2026-12-22
+
+### Added
+- New plugin for Claude Code and Codex: an MCP server with `start`, `send`, `wait`, `read`, `status`, and `stop`, so each agent can run the other as a subagent
+- `second-opinion` skill: a code review from the other model family
+
 ## schovi [2.1.0] - 2026-12-22
 
 ### Changed

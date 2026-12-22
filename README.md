@@ -7,6 +7,7 @@ Personal workflow plugins for Claude Code and Codex, in one marketplace.
 | `schovi` | Publish, review, and debug: the everyday PR workflow | Claude Code, Codex |
 | `homebrew` | GitHub releases for Homebrew-distributed repos. Install only where it applies | Claude Code, Codex |
 | `pencil` | Design in pen.dev `.pen` files. Carries the pencil MCP server, so [enable it per repo](#pencil-per-repo) | Claude Code, Codex |
+| `tandem` | Claude Code and Codex run each other as subagents. See [Tandem](#tandem) | Claude Code, Codex |
 | `codex` | Delegate tasks to Codex subagents. See its [README](plugins/codex/README.md) | Claude Code |
 
 ## Skills
@@ -20,6 +21,7 @@ Personal workflow plugins for Claude Code and Codex, in one marketplace.
 | `/schovi:debug <problem>` | Finds the root cause and proposes a fix |
 | `/homebrew:release` | Cuts a CI-gated SemVer release and verifies it |
 | `/pencil:design` | Draws and updates boards in the repo's `.pen` file, and keeps them in step with the code |
+| `/tandem:second-opinion` | Gets a code review from the other model family, then checks the findings |
 | `/codex:delegate` | Runs a self-contained task on a Codex subagent |
 
 `feedback` and `address` ask before they act, unless you pass `--auto`. In Codex, use `use $publish`, `use $review`, and so on.
@@ -75,6 +77,31 @@ The plugin starts the MCP server from `/Applications/Pen.app` (Apple Silicon). E
    [plugins."pencil@schovi-workflows"]
    enabled = true
    ```
+
+### Tandem
+
+A local MCP server that starts the other agent through its own CLI and login. It needs macOS and both CLIs, signed in.
+
+| Tool | What it does |
+|---|---|
+| `start` | Gives a task to `claude` or `codex` in a new session. Waits for the answer, or returns a task ID with `background` |
+| `send` | Sends a follow-up to a finished task |
+| `wait` | Waits for one or more tasks |
+| `read` | Returns the answer, or the whole conversation |
+| `status` | Lists the newest model of each family with its efforts, usage limits, and recent tasks |
+| `stop` | Stops a running task |
+
+- **File access:** read-only by default. With `write`, a task can change files in its directory, but not `.git`. Codex uses its own sandbox, and Claude runs in the macOS sandbox. A Claude task still has network access
+- **Usage limits:** the server warns when an agent has used at least 75% of a limit and is ahead of the time passed, or has used 95%
+- **Tasks** run detached and stay in `~/.local/state/tandem`, with prompts and output. Delete that folder to clear them
+- **No loops:** a started agent gets no tandem tools
+
+To load it only in some sessions, install it, set it to disabled in the user settings of both CLIs, and enable it per launch:
+
+```bash
+claude --settings '{"enabledPlugins":{"tandem@schovi-workflows":true}}'
+codex --no-daemon -c plugins.tandem@schovi-workflows.enabled=true
+```
 
 ### Update
 

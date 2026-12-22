@@ -2,7 +2,7 @@
 
 Instructions for agents that work in this repository. `CLAUDE.md` imports this file.
 
-The repo is one marketplace, `schovi-workflows`, for Claude Code and Codex. It has four plugins under `plugins/`: `schovi`, `homebrew`, `pencil`, and `codex`. [README.md](README.md) lists the skills and agents. Each `SKILL.md` and `AGENT.md` owns its own behavior, so do not repeat it here.
+The repo is one marketplace, `schovi-workflows`, for Claude Code and Codex. It has five plugins under `plugins/`: `schovi`, `homebrew`, `pencil`, `tandem`, and `codex`. [README.md](README.md) lists the skills and agents. Each `SKILL.md` and `AGENT.md` owns its own behavior, so do not repeat it here.
 
 Do not rename the marketplace or a plugin. Installed setups refer to those names.
 
@@ -51,6 +51,7 @@ for f in .claude-plugin/marketplace.json .agents/plugins/marketplace.json plugin
 done
 claude plugin validate .
 python3 scripts/sync-codex-agents.py --check
+/usr/bin/python3 plugins/tandem/server/test_tandem.py   # after a change in plugins/tandem/server, on the oldest supported Python
 ```
 
 Installed plugins run from a cached copy, not from this checkout. See [Update](README.md#update).
