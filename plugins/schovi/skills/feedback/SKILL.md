@@ -7,41 +7,30 @@ user-invocable: true
 
 # Feedback Skill
 
-Writes feedback to a GitHub PR in a short, human voice, previews it, and posts it. It works in two directions:
+Writes feedback to a GitHub PR in a short, human voice, previews it, and posts it. Two modes:
 
-- **Reviewer mode** — you reviewed someone's PR. Turn findings (or comments you dictate) into inline + general comments, optionally bundled into one review with an Approve / Comment / Request-changes verdict. Pairs with `/schovi:review`: review lists findings, you pick which to send and how.
-- **Author mode** — someone requested changes on *your* PR and you pushed the fixes. Reply to each open thread describing what you changed, drawn from the commits since that review. Replies only — it never resolves threads (you do that in the UI).
+- **Reviewer**: you reviewed someone's PR. Post findings, or comments you dictate, as inline and general comments with an optional verdict. Usually follows `/schovi:review`.
+- **Author**: someone requested changes on *your* PR and you pushed the fixes. Reply to each open thread with what changed.
 
-Both modes share the same machinery: thread/comment posting, the short voice, and preview-then-confirm (skipped under `--auto`). The skill picks the mode from how you invoke it.
+Neither mode resolves threads. `/schovi:address` does that.
 
 Casual PR mentions ("what is #123 about?") are not feedback requests. Answer them directly. Reviewing a PR belongs to `review`. This skill only writes feedback back.
 
-## Codex Compatibility
-
-No custom subagent is required. All posting uses the `gh` CLI directly. If anchoring needs the PR diff or existing comments and a Claude subagent is unavailable, fetch them inline with the `gh` commands below (the same ones `plugins/schovi/agents/gh-pr-reviewer/AGENT.md` documents).
-
 ## Trigger
 
-- User invokes `/schovi:feedback [PR] [--auto]`
-- `--auto` skips the confirmation gate and posts right after drafting. Any waiver in the invocation counts the same as the flag: "auto", "just post it", "no need to ask", "skip approval", "don't wait for me". Don't ask to confirm the waiver.
-- Reviewer mode: "post these comments to the PR", "send this review back" — usually follows a `/schovi:review` whose findings are still in context
-- Author mode: "reply to the review threads", "I made the requested changes, respond on the PR", "reply to that thread with what we did"
+`/schovi:feedback [PR] [--auto]`
 
----
+`--auto` skips the confirmation and posts right after drafting. Any waiver in the invocation counts the same: "auto", "just post it", "no need to ask", "skip approval", "don't wait for me". Don't ask to confirm the waiver.
 
 ## Workflow
 
 ### Phase 1: Parse Input
 
-First settle the **mode**, then the **target PR**, then the **instructions**.
-
 **Mode:**
-- **Author mode** when the user is responding to feedback on their own PR — "reply to the review threads", "I made the requested changes, respond", "answer the comments". Signal also: the PR's author is the user (`gh pr view <PR> --json author` vs `gh api user -q .login`) and it has open change-request threads. Go to *Author mode* below.
-- **Reviewer mode** otherwise — findings to post, comments to leave. Continue with Phases 2–5 as written.
+- **Author** when the user responds to feedback on their own PR: "reply to the review threads", "I made the requested changes, respond". Another signal: the user is the PR's author (`gh pr view <PR> --json author` vs `gh api user -q .login`) and it has open change-request threads. Read `author-mode.md` in this folder and follow it instead of the phases below.
+- **Reviewer** otherwise.
 
-When it's genuinely ambiguous (e.g. "reply to that thread" with no other signal), ask which one.
-
-Reviewer mode reads two things from the invocation: the **target PR** and the **instructions** (which findings, free-form comments, tone, delivery, verdict).
+When it's genuinely ambiguous ("reply to that thread" with no other signal), ask which one.
 
 **Target PR** (first positional, optional):
 - GitHub PR URL, `owner/repo#123`, or `#123`
@@ -83,13 +72,15 @@ gh api repos/<owner>/<repo>/pulls/<number>/comments --paginate \
   -q '.[] | {id, path, line, user: .user.login, body: .body[0:80]}'
 ```
 
-Inline comments can only land on lines that appear in the PR diff. If a finding targets a line outside the diff, downgrade it to a general comment and say so in the preview.
+If the reply target isn't there, list the existing threads and ask which one.
+
+Inline comments can only land on lines that appear in the PR diff. If a finding targets a line outside the diff, downgrade it to a general comment and say so in the preview. Never drop it silently.
 
 `side` is `RIGHT` for added/changed lines (the common case) and `LEFT` for removed lines.
 
 ### Phase 3: Draft and Decide Delivery
 
-**Voice** (this is the point of the skill): read `../../references/writing.md` and follow it. On top of that:
+**Voice**: read `../../references/writing.md` and follow it. On top of that:
 - One thought per comment. Write as a peer leaving a quick note, not a report. Contractions are fine.
 - **Optional / non-blocking** suggestions: say so in the sentence, naturally: "Not blocking, but you could..." / "Minor: ...". No rigid `nit:` prefix unless the user wants one.
 - **Concrete code changes**: where the fix is a specific small edit, add a GitHub suggestion block so the author can apply it in one click:
@@ -133,7 +124,7 @@ Let's ship this behind the flag first, then flip it after the demo.
 
 Posting to a PR is outward-facing and hard to undo. Show the full draft and wait for an explicit go-ahead. Never post in the same turn as drafting.
 
-Under `--auto` (flag or waiver phrase): print the same draft as a record, then go straight to Phase 5 in the same turn. The verdict rule from Phase 3 still holds.
+Under `--auto`: print the same draft as a record, then go straight to Phase 5 in the same turn. The verdict rule from Phase 3 still holds.
 
 ```
 Feedback for owner/repo#123  ·  mode: batched  ·  verdict: REQUEST_CHANGES (you asked)
@@ -213,96 +204,9 @@ https://github.com/owner/repo/pull/123
 
 Print the drafted comments grouped by inline / general / replies, each with its `file:line`, optional/blocking flag, and `own`/`ai` source, in the same voice they'd be posted in. The user can paste them or re-run with a PR link. Nothing is sent.
 
----
-
-## Author Mode: Reply to Change Requests
-
-Use when someone requested changes on the user's PR, the user pushed fixes, and now wants to reply per thread with what changed. Joins the reviewer path at **Phase 4 (preview)** and posts via the **reply** command in Phase 5. It never resolves threads.
-
-### A1: Fetch open threads
-
-Get unresolved review threads and the comment to reply to. GraphQL is the reliable source for resolution state and the repliable comment id:
-
-```bash
-gh api graphql -f query='
-query($owner:String!,$repo:String!,$number:Int!){
-  repository(owner:$owner,name:$repo){
-    pullRequest(number:$number){
-      reviewThreads(first:100){
-        nodes{
-          isResolved
-          isOutdated
-          comments(first:1){ nodes{ databaseId path line body author{login} } }
-        }
-      }
-    }
-  }
-}' -F owner=<owner> -F repo=<repo> -F number=<number>
-```
-
-Keep threads where `isResolved` is false. The first comment's `databaseId` is what you reply to (REST `pulls/<number>/comments/<databaseId>/replies`). Note `isOutdated` — an outdated thread usually means the line already changed, a useful signal that it was addressed.
-
-### A2: Find what changed
-
-Gather the work done since the review so replies are grounded in fact, not guessed:
-
-```bash
-gh pr view <PR> --json commits -q '.commits[].messageHeadline'   # commits on the PR
-git log --oneline <base>..HEAD                                   # if working locally
-git log -L:<line>,<line>:<path> <base>..HEAD                     # history of a specific span
-git diff <base>..HEAD -- <path>                                  # what the file looks like now
-```
-
-For each open thread, look for a commit/diff touching that file (and ideally that area) that plausibly addresses it.
-
-### A3: Draft a reply per thread (evidence-gated)
-
-This is the part that must not bluff. Draft from real evidence only:
-
-- **Clear evidence the change was made** → short, concrete reply with the proof: `Done — extracted this into a guard clause in abc1234.` Reference the commit and what actually changed.
-- **Thread is outdated / file changed but the link to this comment is fuzzy** → describe what changed without overclaiming: `Reworked this block in abc1234 — the validation now runs before the write. Let me know if that covers it.`
-- **No evidence found** → do not write "Done". Either leave a neutral reply (`Looking into this — haven't addressed it yet.`) or, better, ask the user what to say for that thread. Never assert a fix that isn't in the diff.
-
-Voice rules from Phase 3 apply: `../../references/writing.md`, short, peer-level.
-
-### A4: Preview, confirm, post
-
-Show the same preview as Phase 4 — each open thread, the drafted reply, and the evidence (commit / "outdated" / "no evidence, needs your input"). Wait for the go-ahead, then post each with the reply command from Phase 5. Under `--auto`, post the evidence-backed replies right away and leave the "needs your input" threads unposted; list them in the report. Report what landed. Resolving is left to the user; say so in the closing summary.
-
-```
-Replies for owner/repo#123 (you are the author) · 3 open threads
-
-  src/auth.ts:42   @alice "check token expiry"
-    → Done — added an expiry check before use in abc1234.   [commit abc1234]
-  src/api/users.ts:15  @bob "n+1 query here"
-    → Batched these into one query in def5678.               [commit def5678, thread outdated]
-  src/config.ts:8  @alice "magic number"
-    → (no change found — what should I say?)                  [needs your input]
-
-Post replies to the first two? Threads stay unresolved (resolve them yourself). (yes / edit / cancel)
-```
-
----
-
-## Error Handling
-
-- **PR not found**: report it, suggest checking the number and repo (`owner/repo#123`).
-- **gh not authenticated**: `gh auth login`.
-- **Inline target outside the diff**: GitHub rejects it. Downgrade to a general comment and note it in the preview, don't silently drop it.
-- **No findings and no dictated comments**: ask what to post; don't invent feedback.
-- **Reply target not found**: list the existing threads and ask which one.
-
 ## Example Usage
 
-```bash
-/schovi:feedback https://github.com/owner/repo/pull/123
-/schovi:feedback #123                 # repo from cwd or context
-/schovi:feedback owner/repo#45
-/schovi:feedback #123 --auto          # post without the confirmation gate
-/schovi:feedback                      # no PR → print comments as text
-```
-
-Reviewer flow, in the user's own words after a review:
+Reviewer mode, in the user's own words after a review:
 
 ```
 /schovi:feedback #123
@@ -317,18 +221,3 @@ Mixing in your own comments (posted in your words, no 🤖):
 Findings 1) and 3). Add my comment on api.ts:20: "we already have a retry
 helper in lib/http, use that". General from me: ship behind the flag first.
 ```
-
-Author flow, after pushing fixes for a change request:
-
-```
-/schovi:feedback #123
-I implemented the review feedback and pushed it. Reply to each open thread
-with what we changed. Keep it short.
-```
-
-## Why this skill is shaped the way it is
-
-1. **Voice over completeness.** The value is short, human, peer-level comments where optional vs blocking is obvious from the sentence. Anyone can generate a report; this generates a note a colleague would write.
-2. **Preview before posting, unless waived.** Posting to a PR is irreversible and public. The preview gate is the default safety net; `--auto` is the user's explicit choice to skip it, so the draft is still printed as a record.
-3. **Author replies are evidence-gated.** Never claim "Done" without a commit or diff behind it. No evidence means a neutral reply or a question back to the user. That's the difference between a useful response and a confidently wrong one on someone else's PR.
-4. **Never resolve threads.** Replies only; the user resolves. Don't call the resolve mutation. (`/schovi:address` is the skill that resolves, and only what it actually addressed.)

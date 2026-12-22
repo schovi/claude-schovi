@@ -1,6 +1,6 @@
 {
   "name": "schovi",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Workflow automation for software engineering: publish (GitHub PR), review, feedback, address, debug",
   "author": {
     "name": "David Schovanec",

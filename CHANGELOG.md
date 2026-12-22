@@ -5,6 +5,15 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## schovi [2.0.1] - 2026-12-22
+
+### Changed
+- `feedback` loads its author mode from `author-mode.md` only when it replies on your own PR
+- `feedback` and `address` share the review-thread query and the reply command in `references/pr-threads.md`. Repeated rules in both skills are gone
+
+### Fixed
+- `feedback` author mode: the `git log -L` command had a syntax error
+
 ## schovi [2.0.0] - 2026-12-22
 
 ### Removed (breaking)
