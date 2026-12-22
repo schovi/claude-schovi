@@ -1,155 +1,55 @@
 # AGENTS.md
 
-Instructions for AI agents (Claude Code, Codex, and compatible runtimes) working in this repository. This is the single source of truth; `CLAUDE.md` imports it via `@AGENTS.md`.
+Instructions for agents that work in this repository. `CLAUDE.md` imports this file.
 
-## Project Overview
+The repo is one marketplace, `schovi-workflows`, for Claude Code and Codex. It has three plugins under `plugins/`: `schovi`, `homebrew`, and `codex`. [README.md](README.md) lists the skills and agents. Each `SKILL.md` and `AGENT.md` owns its own behavior, so do not repeat it here.
 
-This repository hosts **dual plugins for Claude Code and Codex**. Both runtimes share the same skill files; each runtime has its own plugin manifest and marketplace.
+Do not rename the marketplace or a plugin. Installed setups refer to those names.
 
-| Plugin | Path | Purpose |
-|--------|------|---------|
-| `schovi` | `plugins/schovi/` | Main workflow plugin: PR publishing, code review, debugging, Jira/GitHub/Datadog context detection |
-| `homebrew` | `plugins/homebrew/` | Standalone release workflow for Homebrew-distributed repos. Single skill `release`, explicit invocation only. Installable separately so it can be added only where it applies |
-| `codex` | `plugins/codex/` | Delegate self-contained tasks to Codex subagents. Single skill `delegate` wrapping `codex exec` via a bundled script that returns only the final message plus a resumable session id, and a `codex-runner` agent for spawning that call as a native subagent (workflows, batch orchestration, parallel fan-out). **Claude-only**: no `.codex-plugin` manifest and no Codex marketplace entry (Codex delegating to itself is pointless), so the dual-runtime sync rules don't apply to it. `docs/delegation.md` is the canonical routing block, meant to be copied into a user's `CLAUDE.md` (copy, not `@`-import: the import path would break on repo moves) |
-
-Core design: **selective context isolation**. External payloads (Jira ~10-15k tokens, GitHub PRs 20-50k, Datadog 10-50k) can be fetched by subagents in isolated windows and condensed before returning.
-
-This is a judgment call, not a default. On a 1M-token context a 30k PR is 3% of the window, and a subagent round-trip costs latency and fidelity to reclaim it. Isolate when the payload is genuinely large or mostly noise (Datadog log dumps, Jira issues with 50 comments, oversized PRs). Read it inline when it isn't, especially for a PR in the current repo where `gh pr diff` is one call. Skills say which they prefer and why.
-
-## Repository Layout
+## Layout
 
 | Artifact | Claude Code | Codex |
-|----------|-------------|-------|
-| Plugin manifest | `plugins/<name>/.claude-plugin/plugin.json` | `plugins/<name>/.codex-plugin/plugin.json` |
+|---|---|---|
 | Marketplace | `.claude-plugin/marketplace.json` | `.agents/plugins/marketplace.json` |
-| Skills | `plugins/<name>/skills/*/SKILL.md` | same files, invoked as `use $<skill>` |
-| Subagents | `plugins/schovi/agents/*/AGENT.md` | `plugins/schovi/agents/*/agent.toml` — generated twins, registered globally via `scripts/sync-codex-agents.py` |
-| Templates | `plugins/schovi/templates/` | shared |
-| Human-facing overview | `README.md` | shared |
+| Manifest | `plugins/<name>/.claude-plugin/plugin.json` | `plugins/<name>/.codex-plugin/plugin.json` |
+| Skills | `plugins/<name>/skills/<skill>/SKILL.md` | same files |
+| Agents | `plugins/<name>/agents/<agent>/AGENT.md` | generated `agent.toml` next to it |
 
-## Dual-Runtime Sync Rules
+References that several skills share live in `plugins/<name>/references/`.
 
-Every change must keep both runtimes in sync. Never update one side and leave the other stale. Exception: the `codex` plugin is Claude-only (single `.claude-plugin` manifest, Claude marketplace entry only).
+## Keep both runtimes in sync
 
-1. **Manifests stay in sync**: version bumps, skill additions/removals, and description changes apply to BOTH `plugin.json` files of the affected plugin. A version bump has THREE places: `plugins/<name>/.claude-plugin/plugin.json`, `plugins/<name>/.codex-plugin/plugin.json`, and the plugin's entry in `.claude-plugin/marketplace.json` (which carries its own `version`). All three must match. The Codex marketplace (`.agents/plugins/marketplace.json`) is path-only with no version field, so it needs no bump. Grep the old version across the repo before committing to catch a stale copy
-2. **Skills serve both runtimes**: `/<plugin>:<skill>` syntax and `Agent` tool / `subagent_type` references are Claude-native. When adding or changing a skill, make sure it degrades gracefully in Codex (trigger text works, subagent steps have a Codex-compatible path or are clearly Claude-only)
-3. **Validate JSON after manifest changes**: see [Validation](#validation)
-4. **Docs stay in sync**: this file is the single instructions source for both runtimes. When plugin logic changes affect the architecture or patterns documented here, update this file in the same change
-5. **README.md stays current**: it is the only human-facing overview (plugins, skills, subagents, installation). Whenever a plugin, skill, or subagent is added, removed, or renamed, update README.md in the same change. Keep it a simple overview; detailed behavior belongs in the SKILL.md/AGENT.md files themselves
+- **Exception:** the `codex` plugin is Claude-only. It has no Codex manifest, marketplace entry, or agent twin
+- **Version bump: three places.** Both `plugin.json` files, and the plugin's entry in `.claude-plugin/marketplace.json`. The Codex marketplace has no version field. For `codex`, two places
+- **Descriptions** in the same three places must match what the plugin does
+- **Skills serve both runtimes.** The `Agent` tool, `subagent_type`, and `/<plugin>:<skill>` are Claude syntax. A step that uses a subagent needs an inline path for Codex, where a skill runs as `use $<skill>`
+- **In the same change:** update `README.md` when you add, remove, or rename a plugin, skill, or agent. Add a `CHANGELOG.md` entry for each version
 
-### Codex Notes
+## Agents
 
-- Skills are invoked as `use $<skill>`: `use $publish`, `use $review`, `use $feedback`, `use $debug`, `use $release`
-- Documented `/<plugin>:<skill>` commands are Claude-native syntax. In Codex they work as trigger text for the skills, not as shell or TUI slash commands
-- Keep shared workflow behavior tool-neutral. State runtime-specific dispatch (Claude `Agent` vs Codex `spawn_agent`/`wait_agent`) as short per-runtime lines inside the skill, selected by callable capability. When a workflow references a custom Claude `subagent_type`, adapt it to Codex's available tools and built-in subagents
-- Codex plugins cannot register agents natively (plugin.json has `skills` but no `agents` key). Bridge: each `AGENT.md` gets a generated `agent.toml` twin, symlinked into `~/.codex/agents/` by `scripts/sync-codex-agents.py` so Codex can spawn the agents in any session (Claude-only plugins like `codex` are excluded via `CLAUDE_ONLY_PLUGINS`). The AGENT.md is the single source of truth — never edit `agent.toml` by hand
-- After adding or editing an AGENT.md, rerun `python3 scripts/sync-codex-agents.py` (CI-style validation: `--check`). Codex picks up agent changes on a new task/restart. If a future Codex release adds plugin-native agents, retire the script and the symlinks
-- Sandbox mapping in generated twins: MCP-only tool lists → `sandbox_mode = "read-only"`; anything broader (Bash/gh, full access) → `workspace-write` with `network_access = true`
+- **Spawn by the three-part name:** `schovi:jira-analyzer:jira-analyzer`. The two-part `schovi:jira-analyzer` fails
+- **Never edit `agent.toml`.** `scripts/sync-codex-agents.py` generates it from `AGENT.md`
+- **Without `--check` the script also writes symlinks into `~/.codex/agents/`** that point at the checkout it runs from. Run it that way only from the permanent checkout, not from a worktree
+- **Set `model:` in every `AGENT.md`.** The default inherits the session model, which is too expensive for a fetch. Use `haiku` for passthrough and `sonnet` for condensing
+- **The description states the contract:** input, output, and token limit. Callers choose an agent by it
+- Use an agent only for a payload that is large or mostly noise. Otherwise read it inline
 
-## Skills
+## Writing skills
 
-| Skill | Plugin | Invocation | Purpose |
-|-------|--------|------------|---------|
-| publish | schovi | `/schovi:publish` | Create/update GitHub PRs with auto-commit. Source context (ticket key, GitHub reference, any URL, local spec file/folder, text) resolves through the shared `plugins/schovi/references/sources.md`. Warns (never blocks) on diff size, mixed concerns, and noise; the description carries a Size table of changed lines by PR-specific category; base is the `gh stack` parent for stacked branches; a source link is optional unless the repo's instructions require one |
-| review | schovi | `/schovi:review` | Structured code review of PRs, tracker tickets, any source URL, branches, or local files |
-| feedback | schovi | `/schovi:feedback [PR] [--auto]` | Post feedback to a PR as reviewer (findings/comments inline + general, AI-review disclosure in the body, approves by default when every finding is optional, asks when any is Must/Should Fix; your own dictated comments post in your words, AI-drafted ones carry a 🤖 marker) or as author (reply to change-request threads with what changed, evidence-gated, never resolves). Previews before posting unless `--auto` or a waiver phrase in the invocation; outputs as text when no PR link is given |
-| address | schovi | `/schovi:address [PR] [--auto]` | Drive an open PR to green: triage every unresolved review thread (FIX, DECLINE with evidence, or SKIP to a human) and every failing CI job, implement on approval (or unattended with `--auto` or a waiver phrase in the invocation), then reply with what changed or why not and resolve the threads it addressed (FIX + DECLINE). Gates before touching code; delegates commit/push/description rewrite to `/schovi:publish`; never resolves a SKIP or an unfixed thread |
-| debug | schovi | `/schovi:debug` | Root cause analysis with fix proposal, traced in the main context, from a ticket, GitHub reference, observability or any other source URL, stack-trace file, or error text |
-| jira-auto-detector | schovi | auto-detect only | Fetch Jira context when issues are mentioned |
-| datadog-auto-detector | schovi | auto-detect only | Fetch Datadog context when observability resources are mentioned |
-| gh-pr-auto-detector | schovi | auto-detect only | Fetch GitHub PR context when PRs are mentioned |
-| delegate | codex | `/codex:delegate` | Run a self-contained task on a Codex subagent via bundled `codex-delegate.sh`: hides the event stream, returns only the final message plus a resumable session id and log path. Routes by role (workhorse default, cheap, frontier) against the live catalog from `codex debug models` (`codex-delegate.sh --models`), so new Codex releases need no plugin change; without `-m`/`-e` the script picks the top-priority model and its default effort. Degrades to native subagents when the `codex` CLI is missing |
-| release | homebrew | `/homebrew:release` only | CI-gated GitHub release for Homebrew-distributed projects: green CI on the exact release commit, then an approval gate on version + notes before the tag push, then verification and a follow-up documentation-sync PR (`disable-model-invocation: true`) |
+- The description says when to trigger and when to skip. The body says how
+- State the contract and the judgment calls. No self-check lists, NEVER/ALWAYS blocks, banners, or a message template for each error
+- **No hardcoded host, tenant, project key, or account.** Use placeholders (`PROJ-123`, `https://<site>.atlassian.net`, `owner/repo#123`). Resolve real ones at runtime as in [sources.md](plugins/schovi/references/sources.md)
+- An unavailable integration must not block a skill. Give it a fallback
+- Text that a skill posts for other people follows [writing.md](plugins/schovi/references/writing.md)
 
-Description discipline: a skill description states WHEN to trigger (and when to skip), one concern per skill. The body states HOW. Agent descriptions state the contract (what it fetches, input, output budget) because that is what spawners route on.
-
-## Subagents
-
-Analyzers fetch and condense external data: a URL or ID goes in, a condensed summary comes out.
-
-Commands are thin wrappers: parse arguments → spawn subagent → handle output.
-
-### Registry and Token Budgets (strict)
-
-| Agent (full subagent_type) | Model | Purpose | Max output tokens |
-|----------------------------|-------|---------|-------------------|
-| `schovi:jira-analyzer:jira-analyzer` | sonnet | Fetch & summarize Jira issues | 1000 |
-| `schovi:gh-pr-reviewer:gh-pr-reviewer` | haiku | Fetch GitHub PRs for review, diff intact | 15000 normal, 3000 oversized (>150 files or >20k lines, diff omitted) |
-| `schovi:datadog-analyzer:datadog-analyzer` | sonnet | Fetch & summarize Datadog data | 1200 |
-| `codex:codex-runner:codex-runner` | haiku | Dispatch one `codex-delegate.sh` run, enforce `-x` contract markers, bounded resume (max 2, progress-gated, print-only deltas), return the final message verbatim under a verdict line | passthrough — the codex prompt's output contract is the cap |
-
-Never return raw payloads to the main context. Condense analyzer output; `gh-pr-reviewer` is the exception, since a summarized diff can't be reviewed.
-
-Every agent carries an explicit `model:` in its AGENT.md frontmatter, because the default is inherit and a session on the largest model would otherwise pay top tier for a `gh` passthrough. Pin the cheapest tier that does the job: `haiku` for mechanical fetch and passthrough with no judgment, `sonnet` for fetch-and-condense, `inherit` when the agent makes design calls. The Codex twins omit it and `sync-codex-agents.py` ignores the key, so the pin is Claude-only and needs no twin regeneration.
-
-Write agents and skills for a model that already verifies its own work and delegates readily. No self-verification checklists, no per-section token budgets, no "❌ NEVER / ✅ ALWAYS" blocks, no templated error messages for every failure mode, no ASCII banners or self-reported token counts. State the contract and the judgment calls; let the model handle the rest. Prefer one subagent over a chain, and never spawn one to check another's work.
-
-### Naming Convention
-
-Subagent types use **three-part format** `plugin:parent:agent`:
-
-- All current agents live under `agents/`, so the parent segment repeats the agent name: `plugin:agent:agent`, e.g. `schovi:jira-analyzer:jira-analyzer`
-- An agent bundled inside a skill folder (none today) would register as `plugin:skill:agent`
-
-`schovi:jira-analyzer` (two-part) and `schovi:jira-auto-detector:jira-analyzer` (skill-based name for a standalone agent) are both wrong and fail to spawn. Always use the registered three-part identifier.
-
-## Conventions
-
-- Code references use `file:line` format: `src/api/controller.ts:123`, not just the path
-- New workflows go in `plugins/<name>/skills/<skill>/SKILL.md`; new agents in `plugins/<name>/agents/<agent>/AGENT.md`
-- Naming: `-analyzer` suffix for data fetchers, `-auto-detector` suffix for auto-detection skills, `-verifier` suffix for report-only quality gates
-- Source-specific integration steps inside a generic skill live in `references/*.md` within the skill folder, read only when that input type is detected. Integration steps shared by several skills live one level up, in `plugins/<name>/references/*.md`. Each reference file must include a graceful-degradation path so the skill never blocks when the integration is unavailable
-- Text posted for other people (review comments, thread replies, PR descriptions) follows `plugins/schovi/references/writing.md`: point first, no praise or filler, weight stated in the sentence
-- No vendor host, tenant, project key, or account is hardcoded anywhere in a plugin. Examples use placeholders (`PROJ-123`, `https://<site>.atlassian.net/...`, `owner/repo#123`), and a real host is resolved at runtime from the user's input, repo config, or the MCP's own site listing. `plugins/schovi/references/sources.md` owns that resolution order
-
-## Development
-
-Changes take effect immediately; no build step.
+## Validation
 
 ```bash
-# Install (Claude Code)
-/plugin marketplace add ~/work/claude-schovi
-/plugin install schovi@schovi-workflows
-/plugin install homebrew@schovi-workflows   # only in Homebrew-distributed repos
-
-# Install (Codex)
-codex plugin marketplace add ~/work/claude-schovi
+for f in .claude-plugin/marketplace.json .agents/plugins/marketplace.json plugins/*/.c*-plugin/plugin.json; do
+  python3 -m json.tool "$f" >/dev/null || echo "invalid: $f"
+done
+claude plugin validate .
+python3 scripts/sync-codex-agents.py --check
 ```
 
-Test by invoking: `/schovi:publish`, `/schovi:review`, `/schovi:feedback`, `/homebrew:release` (Claude) or `use $publish`, `use $feedback`, `use $release` (Codex).
-
-### Validation
-
-After changing plugin metadata:
-
-```bash
-python3 -m json.tool plugins/schovi/.claude-plugin/plugin.json >/dev/null
-python3 -m json.tool plugins/schovi/.codex-plugin/plugin.json >/dev/null
-python3 -m json.tool plugins/homebrew/.claude-plugin/plugin.json >/dev/null
-python3 -m json.tool plugins/homebrew/.codex-plugin/plugin.json >/dev/null
-python3 -m json.tool plugins/codex/.claude-plugin/plugin.json >/dev/null
-python3 -m json.tool .claude-plugin/marketplace.json >/dev/null
-python3 -m json.tool .agents/plugins/marketplace.json >/dev/null
-```
-
-After changing any `AGENT.md`:
-
-```bash
-python3 scripts/sync-codex-agents.py          # regenerate agent.toml twins + refresh ~/.codex/agents symlinks
-python3 scripts/sync-codex-agents.py --check  # verify twins are current without writing
-```
-
-After changing skills, refresh the local marketplace and start a new Codex session to verify discovery:
-
-```bash
-codex plugin marketplace add /Users/schovi/work/claude-schovi
-codex
-```
-
-`codex plugin marketplace upgrade` is for Git-backed marketplaces; local marketplaces read directly from the configured path.
-
-## External Dependencies
-
-- **Jira MCP server** (`mcp__jira__*` tools) for Jira integration
-- **GitHub CLI** (`gh`), authenticated via `gh auth login`
-- **JetBrains MCP server** (optional) for enhanced IDE integration
+Installed plugins run from a cached copy, not from this checkout. See [Update](README.md#update).

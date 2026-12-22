@@ -1,88 +1,72 @@
 # Schovi Workflows
 
-Personal workflow plugins for Claude Code and Codex. One repo, three plugins, both runtimes install from the same local marketplace.
+Personal workflow plugins for Claude Code and Codex, in one marketplace.
 
-## Plugins
+| Plugin | Purpose | Runtimes |
+|---|---|---|
+| `schovi` | Publish, review, and debug: the everyday PR workflow | Claude Code, Codex |
+| `homebrew` | GitHub releases for Homebrew-distributed repos. Install only where it applies | Claude Code, Codex |
+| `codex` | Delegate tasks to Codex subagents. See its [README](plugins/codex/README.md) | Claude Code |
 
-| Plugin | Purpose |
-|--------|---------|
-| `schovi` | Everyday engineering workflows: PR publishing, code review, debugging, Jira/GitHub/Datadog context detection |
-| `homebrew` | CI-gated GitHub release workflow for Homebrew-distributed repos. Install only where it applies |
-| `codex` | Claude Code only. Delegate self-contained tasks to Codex subagents: a bundled `codex-delegate.sh` wrapper hides the event stream and returns only the final message plus a resumable session id. Routing guidance in [plugins/codex/docs/delegation.md](plugins/codex/docs/delegation.md), meant to be copied into your `~/.claude/CLAUDE.md`. Overview: [plugins/codex/README.md](plugins/codex/README.md) |
+## Skills
 
-## Tools
+| Claude Code | What it does |
+|---|---|
+| `/schovi:publish [source]` | Commits, pushes, and creates or updates a draft PR with a written description |
+| `/schovi:review [target]` | Reviews a PR, ticket, URL, branch, or file |
+| `/schovi:feedback [PR] [--auto]` | Posts review comments to a PR, or replies to reviewers on your own PR |
+| `/schovi:address [PR] [--auto]` | Works through open review threads and failing CI: fixes, pushes, replies, resolves |
+| `/schovi:debug <problem>` | Finds the root cause and proposes a fix |
+| `/homebrew:release` | Cuts a CI-gated SemVer release and verifies it |
+| `/codex:delegate` | Runs a self-contained task on a Codex subagent |
 
-### Skills
+`feedback` and `address` ask before they act, unless you pass `--auto`. In Codex, use `use $publish`, `use $review`, and so on.
 
-| Skill | Plugin | Invocation | What it does |
-|-------|--------|------------|--------------|
-| `publish` | schovi | `/schovi:publish` or "create a PR" | Auto-commits, pushes, warns on oversized or mixed-concern diffs, and creates/updates a GitHub PR with a decision-first description and a changed-lines breakdown by category, sourced from a ticket key, GitHub reference, any source URL, a local spec, or the commits. Stacked branches target their `gh stack` parent |
-| `review` | schovi | `/schovi:review #123` | Structured code review of PRs, tracker tickets, any source URL, branches, or local files |
-| `feedback` | schovi | `/schovi:feedback #123 [--auto]` | Posts feedback to a PR both ways: as reviewer (inline + general comments, optional verdict, your own comments kept apart from 🤖 AI-drafted ones) or as author replying to change-request threads with what you changed; previews before posting (skip with `--auto`) |
-| `address` | schovi | `/schovi:address #123 [--auto]` | Drives an open PR to green: triages every unresolved review thread (fix, decline with evidence, or defer to a human) and every failing CI job, implements on approval (or unattended with `--auto`), pushes via `/schovi:publish`, then replies with what changed or why not and resolves each thread it addressed |
-| `debug` | schovi | `/schovi:debug PROJ-123` | Root cause analysis with fix proposal from a ticket, GitHub, an observability or any other source URL, or error text |
-| `jira-auto-detector` | schovi | automatic | Fetches condensed Jira context when issues (`PROJ-123`, browse URLs) are mentioned |
-| `datadog-auto-detector` | schovi | automatic | Fetches condensed Datadog context when observability resources are mentioned |
-| `gh-pr-auto-detector` | schovi | automatic | Fetches condensed PR context when GitHub PRs are mentioned |
-| `release` | homebrew | `/homebrew:release` only | Cuts a CI-gated SemVer release: green-main gate, release notes, an approval gate before the tag push, tagging, optional GoReleaser, verification, then a follow-up docs-sync PR for the user to verify |
-| `delegate` | codex | `/codex:delegate` | Runs a self-contained task on a Codex subagent (model picked by role from the live Codex catalog), returning only the final message plus a resumable session id and full-log path for follow-ups |
+## Agents
 
-In Codex, invoke skills as `use $publish`, `use $review`, `use $feedback`, `use $debug`, `use $release`, etc.
+Skills spawn these to keep large payloads out of the main context.
 
-### Subagents (schovi)
+| Agent | What it does |
+|---|---|
+| `jira-analyzer` | Condenses a Jira issue |
+| `gh-pr-reviewer` | Fetches a GitHub PR with its diff, reviews, and CI |
+| `datadog-analyzer` | Condenses Datadog logs, metrics, and traces |
+| `codex-runner` | Runs one Codex delegation as a native subagent |
 
-Fetch external data in isolated context windows and return condensed summaries, keeping the main context clean (75-95% token savings).
+## Install
 
-Available in both runtimes: Claude Code registers them from the plugin; Codex uses generated `agent.toml` twins symlinked into `~/.codex/agents/` — run `python3 scripts/sync-codex-agents.py` once after install and after agent changes.
-
-Each agent is pinned to the cheapest tier that does its job (Claude only; Codex twins inherit the session model).
-
-| Agent | Model | What it does |
-|-------|-------|--------------|
-| `jira-analyzer` | sonnet | Jira issue → ~1k token summary |
-| `gh-pr-reviewer` | haiku | GitHub PR (diff, reviews, CI) → max 15k token summary |
-| `datadog-analyzer` | sonnet | Datadog logs/traces/metrics → ~1.2k token summary |
-
-### Subagents (codex)
-
-| Agent | Model | What it does |
-|-------|-------|--------------|
-| `codex-runner` | haiku | Runs one `codex-delegate.sh` call as a native subagent: enforces contract markers, resumes the codex session at most twice (print-only deltas), returns the final message verbatim under a verdict line. For workflows, batch orchestration, and parallel fan-out; direct script calls stay the default |
-
-## Installation
+You need the `gh` CLI, signed in. Jira and Datadog sources need their MCP servers. The `codex` plugin needs the `codex` CLI, signed in.
 
 ### Claude Code
 
 ```bash
-/plugin marketplace add ~/work/claude-schovi
-/plugin install schovi@schovi-workflows
-/plugin install homebrew@schovi-workflows   # only in Homebrew-distributed repos
-/plugin install codex@schovi-workflows      # requires the codex CLI (codex login)
+claude plugin marketplace add schovi/claude-schovi
+claude plugin install schovi@schovi-workflows
+claude plugin install homebrew@schovi-workflows   # optional
+claude plugin install codex@schovi-workflows      # optional
 ```
-
-Requires: `gh` CLI authenticated; Jira MCP server for Jira features; Datadog MCP server (optional) for observability features.
 
 ### Codex
 
 ```bash
-codex plugin marketplace add /Users/schovi/work/claude-schovi
-python3 scripts/sync-codex-agents.py   # register plugin subagents globally for Codex
+codex plugin marketplace add schovi/claude-schovi
+codex plugin add schovi@schovi-workflows
 ```
 
-Enable manually if not prompted:
+Codex plugins cannot register agents. To add them, clone this repo and run `python3 scripts/sync-codex-agents.py`. It links them into `~/.codex/agents/`. Without them, the skills fetch inline.
 
-```toml
-# ~/.codex/config.toml
-[plugins."schovi@schovi-workflows"]
-enabled = true
+### Update
+
+```bash
+claude plugin marketplace update schovi-workflows
+claude plugin update schovi@schovi-workflows      # then restart Claude Code
+codex plugin marketplace upgrade schovi-workflows
 ```
 
 ## Development
 
-Edit files under `plugins/`; changes take effect immediately, no build step.
-
-Repo rules (dual-runtime sync, validation, conventions) live in [AGENTS.md](AGENTS.md). Version history in [CHANGELOG.md](CHANGELOG.md).
+Contributor rules are in [AGENTS.md](AGENTS.md). Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT — David Schovanec
+MIT, David Schovanec
