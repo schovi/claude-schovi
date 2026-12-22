@@ -1,6 +1,6 @@
 {
   "name": "pencil",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Design in pen.dev (Pencil) .pen files: board workflow skill plus the pencil MCP server, enabled per repo",
   "author": {
     "name": "David Schovanec",

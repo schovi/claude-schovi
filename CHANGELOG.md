@@ -5,6 +5,11 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## pencil [1.1.0] - 2026-12-22
+
+### Changed
+- `design` runs Pen end to end: it starts the app, opens, saves, and closes the file. The file is open in Pen only during the work, because Pen overwrites a version that Git put on disk
+
 ## pencil [1.0.0] - 2026-12-22
 
 ### Added
