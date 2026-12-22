@@ -9,7 +9,7 @@ user-invocable: true
 
 Structured code review: risk, security, performance, issues, verdict.
 
-Casual PR mentions ("what is #123 about?") belong to `gh-pr-auto-detector`, not here. Posting the findings back to GitHub belongs to `/schovi:feedback`.
+Casual PR mentions ("what is #123 about?") are not review requests. Answer them directly. Posting the findings back to GitHub belongs to `/schovi:feedback`.
 
 **Report every issue you find, then rank it.** Don't pre-filter to what feels important enough to mention. The Must Fix / Should Fix / Consider split is the filter, and it happens after the search, not during it.
 

@@ -9,7 +9,7 @@ user-invocable: true
 
 Structured debugging: parse a problem reference, trace the root cause in this context, present the fix proposal.
 
-Conversational observability questions ("what's the error rate of X?", a pasted Datadog URL with no debug request) belong to the `datadog-auto-detector` skill, not this one.
+Conversational observability questions ("what's the error rate of X?", a pasted Datadog URL with no debug request) are not debug requests. Answer them directly.
 
 Codex: when a named analyzer subagent is unavailable, follow the matching `../../agents/<name>/AGENT.md` directly.
 

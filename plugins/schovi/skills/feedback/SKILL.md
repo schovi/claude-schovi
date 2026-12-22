@@ -14,7 +14,7 @@ Writes feedback to a GitHub PR in a short, human voice, previews it, and posts i
 
 Both modes share the same machinery: thread/comment posting, the short voice, and preview-then-confirm (skipped under `--auto`). The skill picks the mode from how you invoke it.
 
-Casual PR mentions ("what is #123 about?") belong to `gh-pr-auto-detector`, not this skill. Reviewing a PR belongs to `review`. This skill only writes feedback back.
+Casual PR mentions ("what is #123 about?") are not feedback requests. Answer them directly. Reviewing a PR belongs to `review`. This skill only writes feedback back.
 
 ## Codex Compatibility
 
