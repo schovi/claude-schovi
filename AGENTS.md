@@ -11,7 +11,6 @@ This repository hosts **dual plugins for Claude Code and Codex**. Both runtimes 
 | `schovi` | `plugins/schovi/` | Main workflow plugin: PR publishing, code review, debugging, Jira/GitHub/Datadog context detection |
 | `homebrew` | `plugins/homebrew/` | Standalone release workflow for Homebrew-distributed repos. Single skill `release`, explicit invocation only. Installable separately so it can be added only where it applies |
 | `codex` | `plugins/codex/` | Delegate self-contained tasks to Codex subagents. Single skill `delegate` wrapping `codex exec` via a bundled script that returns only the final message plus a resumable session id, and a `codex-runner` agent for spawning that call as a native subagent (workflows, batch orchestration, parallel fan-out). **Claude-only**: no `.codex-plugin` manifest and no Codex marketplace entry (Codex delegating to itself is pointless), so the dual-runtime sync rules don't apply to it. `docs/delegation.md` is the canonical routing block, meant to be copied into a user's `CLAUDE.md` (copy, not `@`-import: the import path would break on repo moves) |
-| `workflow` | `plugins/workflow/` | Minimal task-board framework for hobby/solo repos. Tasks are files in `workflow/<status>/` folders (the folder IS the status; moves are `git mv`); board view via a shipped `./workflow/status` script. The plugin ships the lifecycle only; validation, doc routing, and commit rules come from the repo's own `AGENTS.md`. `framework-doctor` offers the plugin's optional working guides (`skills/framework-doctor/references/guides.md`) for adoption into a repo, none by default |
 
 Core design: **selective context isolation**. External payloads (Jira ~10-15k tokens, GitHub PRs 20-50k, Datadog 10-50k) can be fetched by subagents in isolated windows and condensed before returning.
 
@@ -61,16 +60,8 @@ Every change must keep both runtimes in sync. Never update one side and leave th
 | gh-pr-auto-detector | schovi | auto-detect only | Fetch GitHub PR context when PRs are mentioned |
 | delegate | codex | `/codex:delegate` | Run a self-contained task on a Codex subagent via bundled `codex-delegate.sh`: hides the event stream, returns only the final message plus a resumable session id and log path. Routes by role (workhorse default, cheap, frontier) against the live catalog from `codex debug models` (`codex-delegate.sh --models`), so new Codex releases need no plugin change; without `-m`/`-e` the script picks the top-priority model and its default effort. Degrades to native subagents when the `codex` CLI is missing |
 | release | homebrew | `/homebrew:release` only | CI-gated GitHub release for Homebrew-distributed projects: green CI on the exact release commit, then an approval gate on version + notes before the tag push, then verification and a follow-up documentation-sync PR (`disable-model-invocation: true`) |
-| groom | workflow | `/workflow:groom [id]` | Refine a board task: mint an id, interview until intent is clear, write the spec per `TEMPLATE.md`, move to `ready/` (`priority:`), `blocked/` (`gate:`), or keep in `draft/` with open questions. Capture mode (no id, findings in context) mints one task per outcome. Optional `model:` tier for run's isolated worker |
-| run | workflow | `/workflow:run [ids\|count\|auto\|"ask"] [--isolated] [--auto]` | One entry point for doing board work. Intake: parse ids/count/`auto`/free text, match free text onto existing tasks, groom uncovered parts into new Ready tasks, merge tasks whose acceptance criteria are a subset of another's (absorbed file → `done/` with `Merged into NNN`), order by `depends:` then `priority:`. One unit runs in this context through the Task loop (check `depends:`, `git mv` to `in-progress/`, implement per repo instructions, check acceptance criteria, one `task NNN:` completion commit into `done/`); several units run one isolated worker each, sequential, report committed per unit in `workflow/reports/`, stop on failure. Plan preview before an orchestrated run unless `--auto`. A one-unit free-text ask without a matching task runs untracked; a task file exists only when something must read it later |
-| status | workflow | `/workflow:status` | Default: decision-oriented overview of the current repo (in progress, next up, batchable now, blockers ranked by unblock value). `all`: one row per repo across every repo's `workflow/` folder. Per-repo dump: `./workflow/status` (`--done N\|all`, `--tag NAME`, `--tags`, `--next-id`) |
-| decision | workflow | `/workflow:decision` | Append a `D<N>` entry to the repo's decision log |
-| framework-init | workflow | `/workflow:framework-init` | Explicit-only scaffold of `workflow/` (status folders, `status` script, `TEMPLATE.md`) plus a `## Work tracking` pointer in the root `AGENTS.md`; never runs as a missing-framework fallback |
-| framework-doctor | workflow | `/workflow:framework-doctor` | Health check (folders, shipped `status`/`TEMPLATE.md` drift, task-file oddities, root `AGENTS.md` pointer) plus a guides wizard: classifies each guide in `references/guides.md` as covered, conflicting, or absent in the repo's instructions, asks which to adopt, writes the chosen ones under `## Work tracking`, and offers to fold a legacy `workflow/AGENTS.md` contract into it. Report first, apply on approval; adopting nothing is valid |
 
 Description discipline: a skill description states WHEN to trigger (and when to skip), one concern per skill. The body states HOW. Agent descriptions state the contract (what it fetches, input, output budget) because that is what spawners route on.
-
-Workflow discovery is conservative because the plugin may be installed outside its intended hobby/solo repos. Invoke workflow skills explicitly by default. `run`, `groom`, and `status` may be selected implicitly only when the current repo has a `workflow/` board and the request unmistakably refers to it. `groom` has one further implicit trigger, since it is the board's only entry point: an exploration, audit, or review (yours or an agent's report) that produced concrete work items the user wants tracked. `framework-init` has Codex's `agents/openai.yaml` policy `allow_implicit_invocation: false`, an explicit-only shared description, and a body guard against inherited invocation. It must never be invoked as another skill's missing-framework fallback.
 
 ## Subagents
 
@@ -89,7 +80,7 @@ Commands are thin wrappers: parse arguments → spawn subagent → handle output
 
 Never return raw payloads to the main context. Condense analyzer output; `gh-pr-reviewer` is the exception, since a summarized diff can't be reviewed.
 
-Every agent carries an explicit `model:` in its AGENT.md frontmatter, because the default is inherit and a session on the largest model would otherwise pay top tier for a `gh` passthrough. Pin the cheapest tier that does the job: `haiku` for mechanical fetch and passthrough with no judgment, `sonnet` for fetch-and-condense, `inherit` when the agent makes design calls. The Codex twins omit it and `sync-codex-agents.py` ignores the key, so the pin is Claude-only and needs no twin regeneration. Task files carry the same idea one level up: an optional `model:` metadata line lets `/workflow:groom` route a mechanical task's isolated `run` worker to a cheaper tier.
+Every agent carries an explicit `model:` in its AGENT.md frontmatter, because the default is inherit and a session on the largest model would otherwise pay top tier for a `gh` passthrough. Pin the cheapest tier that does the job: `haiku` for mechanical fetch and passthrough with no judgment, `sonnet` for fetch-and-condense, `inherit` when the agent makes design calls. The Codex twins omit it and `sync-codex-agents.py` ignores the key, so the pin is Claude-only and needs no twin regeneration.
 
 Write agents and skills for a model that already verifies its own work and delegates readily. No self-verification checklists, no per-section token budgets, no "❌ NEVER / ✅ ALWAYS" blocks, no templated error messages for every failure mode, no ASCII banners or self-reported token counts. State the contract and the judgment calls; let the model handle the rest. Prefer one subagent over a chain, and never spawn one to check another's work.
 
@@ -136,19 +127,9 @@ python3 -m json.tool plugins/schovi/.claude-plugin/plugin.json >/dev/null
 python3 -m json.tool plugins/schovi/.codex-plugin/plugin.json >/dev/null
 python3 -m json.tool plugins/homebrew/.claude-plugin/plugin.json >/dev/null
 python3 -m json.tool plugins/homebrew/.codex-plugin/plugin.json >/dev/null
-python3 -m json.tool plugins/workflow/.claude-plugin/plugin.json >/dev/null
-python3 -m json.tool plugins/workflow/.codex-plugin/plugin.json >/dev/null
 python3 -m json.tool plugins/codex/.claude-plugin/plugin.json >/dev/null
 python3 -m json.tool .claude-plugin/marketplace.json >/dev/null
 python3 -m json.tool .agents/plugins/marketplace.json >/dev/null
-```
-
-After changing the workflow task-file format or status-folder conventions, keep the `status` script and `TEMPLATE.md` under `plugins/workflow/skills/framework-init/templates/`, `plugins/workflow/tools/board.ts`, and the groom/work skill texts consistent — they all encode the same format.
-
-After changing a workflow `SKILL.md` or skill invocation policy, validate that its trigger text cannot capture unrelated requests or initialize the framework implicitly:
-
-```bash
-python3 scripts/validate-workflow-skill-triggers.py
 ```
 
 After changing any `AGENT.md`:

@@ -20,12 +20,6 @@
       "source": "./plugins/homebrew"
     },
     {
-      "name": "workflow",
-      "description": "Minimal task-board framework for hobby/solo repos: groom, run (one task inline, many in isolated workers, or a free-text ask matched onto the board), decision log, cross-repo status, framework-init scaffolding, framework-doctor health check and guides wizard. Tasks are files in workflow/<status>/ folders (folder = status, moves are git mv), board view via a shipped ./workflow/status script; validation, docs, and commit rules come from the repo's own instructions",
-      "version": "4.1.0",
-      "source": "./plugins/workflow"
-    },
-    {
       "name": "codex",
       "description": "Delegate self-contained tasks to Codex subagents - codex-delegate.sh wrapper returns only the final message with a resumable session id and optional contract-marker check, codex-runner agent for native-subagent dispatch, role-based model/effort routing against the live Codex model catalog",
       "version": "1.3.0",
