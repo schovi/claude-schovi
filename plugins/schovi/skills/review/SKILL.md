@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Structured code review with risk, security, and performance assessment. Use when the user says \"/schovi:review\", \"review this PR\", \"review #123\", \"code review\", or asks for a review of a GitHub PR, a tracker ticket, any source URL, a branch, or local files."
+description: "Review PRs, tickets, URLs, branches, commits or local changes for correctness, risk and simplification. Use for code reviews and overengineering checks. Skip casual PR questions and requests to post feedback."
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -42,6 +42,8 @@ If custom subagents are unavailable, run the fetch inline with the `gh` commands
 
 **Local branch** (`this branch` or no argument): `git diff` against the base branch.
 
+**Local changes or commit**: respect the requested scope. Include untracked files for uncommitted changes. Use `git diff --cached` for staged changes and `git show <sha>` for a commit.
+
 **File path**: read it.
 
 ## 2. Read enough to be right
@@ -52,20 +54,30 @@ Read what the change warrants. A one-line config edit needs its call sites; a re
 
 ## 3. Analyze
 
-Across every dimension:
+Trace a realistic input through the affected callers, storage and output. Check values on both sides of each changed limit.
+Infer expected traffic, data volume and concurrency from the repo. State assumptions that affect severity.
 
 - **Functionality**: edge cases, error handling, return values, does it do what the PR says it does
 - **Security**: injection, XSS, auth and authorization gaps, data leaks, missing input validation, CSRF
-- **Performance**: N+1 queries, leaks, wrong complexity, unnecessary re-renders
-- **Testing**: is the changed behavior covered, which scenarios are missing, are the tests meaningful
+- **Performance**: repeated queries, unbounded growth, contention, races between workers and unnecessary re-renders at the expected load
+- **Testing**: for risky changes, identify a specific regression a missing test would catch
 - **Architecture**: coupling, cohesion, separation of concerns, whether this fits how the repo already works
 - **Quality**: readability, duplication, single responsibility, complexity
 
 And scan for the recurring ones: TODO/FIXME left behind, debug logging, commented-out code, hardcoded values and magic numbers, inconsistent naming, unhandled async errors, race conditions, leaked resources.
 
-Every finding carries `file:line` and the evidence that makes it a finding. If you're unsure whether something is real, say it's uncertain and what would settle it. Don't drop it, and don't state it as fact.
+Verify each finding against a caller, test or requirement. Give the trigger, observed or predicted consequence, and smallest safe fix.
+Put unresolved questions under **Not verified** with the evidence needed to answer them. Keep them out of the verdict.
 
-## 4. Output
+## 4. Simplify
+
+Make a separate pass over what the change adds. What can disappear while preserving the required behavior?
+Look for unused options, duplicate paths, one-use abstractions and dependencies the platform already covers.
+Name the code to remove or the existing helper to reuse. Explain which maintenance cost or failure mode disappears.
+Check callers and public contracts first. Preserve validation, error handling, security, accessibility and meaningful tests.
+Rank concrete simplifications with the other findings. Skip changes that only save lines or express a style preference.
+
+## 5. Output
 
 Terminal only. No files.
 
@@ -89,7 +101,7 @@ Nothing found: say what you actually verified, don't just say "no issues".]
 
 ## Performance Impact
 
-[Always present. Same shape.]
+[State the expected load and what you checked. Explain any limits.]
 
 ## Key Changes
 
@@ -100,17 +112,16 @@ Nothing found: say what you actually verified, don't just say "no issues".]
 
 ### Must Fix
 1. **[Title]** (file:line)
-   - [What's wrong, with the code as evidence]
-   - [Why it blocks]
-   - **Action:** [the fix]
+   - [Concrete scenario and evidence]
+   - [Impact if left unchanged]
+   - **Action:** [smallest safe fix]
 
 ### Should Fix
 ### Consider
 
-## Recommendations
+## Not verified
 
-1. **[Title]** (file:line)
-   - [Explanation and expected benefit]
+- [Open question and what would settle it]
 
 ## Verdict
 

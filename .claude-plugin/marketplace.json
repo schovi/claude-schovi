@@ -10,7 +10,7 @@
     {
       "name": "schovi",
       "description": "Workflow automation for software engineering: publish (GitHub PR), review, feedback, address, debug",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "source": "./plugins/schovi"
     },
     {

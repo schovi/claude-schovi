@@ -5,6 +5,12 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## schovi [2.1.0] - 2026-12-22
+
+### Changed
+- `review` checks boundaries and expected load, then looks for code to remove or reuse without changing behavior.
+- Findings explain a concrete scenario, impact and the smallest safe fix. Open questions stay separate from the verdict.
+
 ## pencil [1.1.0] - 2026-12-22
 
 ### Changed
