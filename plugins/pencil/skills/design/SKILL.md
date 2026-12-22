@@ -5,7 +5,9 @@ description: Draw, edit, review, and export a repo's pen.dev (Pencil) `.pen` des
 
 # Design in pen.dev
 
-This skill holds what is the same in every repo. **The repo's own rules win**: `AGENTS.md`, a design skill in the repo, and the board index next to the `.pen` file (`PEN.md` or `README.md`). Read those first. They own the file path, node IDs, board conventions, and how to render the real app.
+This skill holds what is the same in every repo. **The repo's own rules win**: `AGENTS.md`, a design skill in the repo, and the board index (the one `AGENTS.md` names, or `PEN.md` or `README.md` next to the `.pen` file). Read those first. They own the file path, node IDs, board conventions, and how to render the real app.
+
+One exception: [Run Pen yourself](#run-pen-yourself) always applies. When a repo's steps stop at "save" or "commit", still close the file.
 
 ## Find the file
 
@@ -84,7 +86,7 @@ If Pen will not start or the MCP fails, finish the code. Then tell the user that
 
 ## Snippets
 
-Print compact rows, not whole subtrees.
+Print compact rows, not whole subtrees. `TakeScreenshot([id])` fits into 400 px. To check detail, use `TakeScreenshot([id], "detail")` on the smallest frame that shows it.
 
 ```js
 // Every board on every page
