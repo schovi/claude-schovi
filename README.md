@@ -15,13 +15,12 @@ Personal workflow plugins for Claude Code and Codex, in one marketplace.
 | Claude Code | What it does |
 |---|---|
 | `/schovi:publish [source]` | Commits, pushes, and creates or updates a draft PR with a written description |
-| `/schovi:review [target]` | Reviews a PR, ticket, URL, branch, or file |
+| `/schovi:review [target] [--with <model>]` | Reviews a PR, ticket, URL, branch, or file. `--with` adds a second reviewer from the other model family, through T3 Code or `tandem` |
 | `/schovi:feedback [PR] [--auto]` | Posts review comments to a PR, or replies to reviewers on your own PR |
-| `/schovi:address [PR] [--auto]` | Works through open review threads and failing CI: fixes, pushes, replies, resolves |
+| `/schovi:address [PR...] [--auto]` | For one PR, several, or a stack: works through open review threads and failing CI: fixes, pushes, replies, resolves |
 | `/schovi:debug <problem>` | Finds the root cause and proposes a fix |
 | `/homebrew:release` | Cuts a CI-gated SemVer release and verifies it |
 | `/pencil:design` | Draws and updates boards in the repo's `.pen` file, and keeps them in step with the code |
-| `/tandem:second-opinion` | Gets a code review from the other model family, then checks the findings |
 | `/codex:delegate` | Runs a self-contained task on a Codex subagent |
 
 `feedback` and `address` ask before they act, unless you pass `--auto`. In Codex, use `use $publish`, `use $review`, and so on.

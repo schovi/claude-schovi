@@ -6,9 +6,9 @@ disable-model-invocation: false
 
 # Publish
 
-Owns the whole "I'm done, ship it" pipeline: commit whatever is pending, push, then create or update a draft PR with a description worth reading.
+Owns the whole "I'm done, ship it" pipeline: commit the pending work, push, then create or update a draft PR with a description worth reading.
 
-Always: draft PR, auto-push, auto-commit pending changes first. The base is the default branch (from `origin/HEAD`), or the parent branch when the branch sits in a `gh stack`.
+Always: draft PR, auto-push, auto-commit the pending work first. The base is the default branch (from `origin/HEAD`), or the parent branch when the branch sits in a `gh stack`.
 
 ```bash
 /schovi:publish                 # from commit history
@@ -49,10 +49,10 @@ DEFAULT_BRANCH=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@
 git rev-parse --abbrev-ref HEAD
 git status --porcelain
 gh auth status
-gh pr list --head "$(git branch --show-current)" --json number,url,title,isDraft,state
+gh pr list --head "$(git branch --show-current)" --json number,url,title,isDraft,state,baseRefName
 ```
 
-Stop if you're on the default branch (they need a feature branch) or `gh` isn't authenticated. Commit any pending changes before continuing, and say that you're doing it. An existing PR for this head means UPDATE mode; nothing found means CREATE.
+Stop if you're on the default branch (they need a feature branch) or `gh` isn't authenticated. Commit the pending changes that belong to this work, and say that you're doing it. Leave unrelated changes uncommitted and name them. An existing PR for this head means UPDATE mode; nothing found means CREATE.
 
 Find the base. A branch in a `gh stack` targets the branch below it (the trunk for the bottom one). `STACK_POSITION` reads as "N of M". Outside a stack, or without the `gh stack` extension, the output is empty and the base stays the default branch:
 
@@ -62,6 +62,8 @@ read -r STACK_PARENT STACK_INDEX STACK_SIZE < <(gh stack view --json 2>/dev/null
    | if $i == null then empty else "\(if $i == 0 then $trunk else $names[$i-1] end) \($i+1) \($names|length)" end')
 BASE_BRANCH=${STACK_PARENT:-$DEFAULT_BRANCH}
 ```
+
+In UPDATE mode, `BASE_BRANCH` is the PR's own `baseRefName`. A stack that is not tracked locally would otherwise fall back to the default branch.
 
 ## 3. Push
 
@@ -148,7 +150,7 @@ Classify it as Bug, New Feature, Enhancement, or Chore, then:
 
 ## Decisions (only if applicable)
 
-- [Decision] — [why: solves X / improves Y / forced by Z]
+- [Decision]: [why: solves X / improves Y / forced by Z]
 
 ## Review Notes (only if applicable)
 
@@ -165,13 +167,13 @@ Be short. Cut anything the diff already shows.
 
 **Size** tells the reviewer where the review effort goes before they open the diff. Build it from the step 4 `--numstat`. Pick 2-5 categories that fit this PR, not a fixed list: `code / tests / docs` for a feature, `moved unchanged / refactored / new behavior` for a refactor, `schema / backfill / app code` for a migration. Name each category by how it must be read, so careful-read lines and skim lines stand apart. Lockfiles, generated code, snapshots, and vendored files get their own row marked as skippable, so the rows still sum to the diff total. Split a file that mixes categories by its hunks; `git diff --color-moved` shows moved blocks. Omit the section when the whole diff falls into one category.
 
-**Decisions** is the heart of it: the meaningful choices and the reason for each, one line as `decision — why`. The "why" has to add what the code can't (it solves a problem, it was forced by a constraint, it beat a specific alternative). No implementation detail. No decisions, no section.
+**Decisions** is the heart of it: the meaningful choices and the reason for each, one line as `decision: why`. The "why" has to add what the code can't (it solves a problem, it was forced by a constraint, it beat a specific alternative). No implementation detail. No decisions, no section.
 
-A decision needs no outside record. The author's call counts when the reason is real: `X over Y — Z` with Z taken from the source, the code, or the user. Never invent a decision or a reason. When the reason is unclear, ask.
+A decision needs no outside record. The author's call counts when the reason is real: `X over Y, because Z` with Z taken from the source, the code, or the user. Never invent a decision or a reason. When the reason is unclear, ask.
 
 **Review Notes** is addressed to the reviewer about reviewing and merging. Test every bullet: could they get this from the diff or the sections above? Then cut it. What survives is required actions, merge sequencing, follow-ups, the single riskiest spot, and looks-wrong-but-intentional gotchas. Upgrade steps for consumers go under Notes > Migration instead.
 
-**Title**: `PROJ-123: Description` with a ticket key, otherwise just the description. 50-80 characters, active voice (Add, Fix, Implement, Update), no trailing period. Source it from the spec title, the source's own title, or the theme of the commits.
+**Title**: `PROJ-123: Description` with a ticket key, otherwise just the description. Under 72 characters, active voice (Add, Fix, Implement, Update), no trailing period. Source it from the spec title, the source's own title, or the theme of the commits.
 
 ## 7. Ship it
 

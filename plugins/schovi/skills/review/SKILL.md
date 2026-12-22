@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Review PRs, tickets, URLs, branches, commits or local changes for correctness, risk and simplification. Use for code reviews and overengineering checks. Skip casual PR questions and requests to post feedback."
+description: "Review PRs, tickets, URLs, branches, commits or local changes for correctness, risk and simplification. Use for code reviews and overengineering checks, and with --with <model> when the user wants a second opinion from another model. Skip casual PR questions and requests to post feedback."
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -21,9 +21,12 @@ Casual PR mentions ("what is #123 about?") are not review requests. Answer them 
 /schovi:review https://any/source/url
 /schovi:review ./spec.md
 /schovi:review this branch
+/schovi:review #123 --with <model>   # adds a second reviewer from the other model family
 ```
 
 For a faster, shallower pass, lower the session effort rather than asking for a lighter review.
+
+**Second reviewer:** only when the user passes `--with` or asks for another model's opinion, read `second-reviewer.md` next to this file and follow it. Never add one on your own.
 
 ## Codex
 

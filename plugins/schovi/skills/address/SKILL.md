@@ -1,6 +1,6 @@
 ---
 name: address
-description: "Drive an open GitHub PR to green: fetch it, triage every unresolved review comment (fix it, decline it with evidence-backed reasoning when it's a false positive or low-value nit, or defer it to a human when it needs a decision) and diagnose every failing CI job, then (after you approve, or automatically with --auto) implement, push, reply to each thread with what changed or why not, and resolve the ones you addressed. Use when the user says \"/schovi:address\", \"address the PR comments\", \"resolve the review comments\", \"fix the failing CI and respond\", \"handle the review feedback on #123\", or points at a PR and asks to work through its open feedback. Previews the plan and waits for confirmation before changing code, unless --auto is given or the invocation says to skip approval (\"auto\", \"just do it\", \"don't ask\"). Uses /schovi:publish to commit, push, and rewrite the PR description for the behaviour that changed."
+description: "Drive an open GitHub PR to green: fetch it, triage every unresolved review comment (fix it, decline it with evidence-backed reasoning when it's a false positive or low-value nit, or defer it to a human when it needs a decision) and diagnose every failing CI job, then (after you approve, or automatically with --auto) implement, push, reply to each thread with what changed or why not, and resolve the ones you addressed. Also handles several related PRs or a `gh stack` in one run. Use when the user says \"/schovi:address\", \"address the PR comments\", \"resolve the review comments\", \"fix the failing CI and respond\", \"handle the review feedback on #123\", or points at a PR and asks to work through its open feedback. Previews the plan and waits for confirmation before changing code, unless --auto is given or the invocation says to skip approval (\"auto\", \"just do it\", \"don't ask\"). Uses /schovi:publish to commit, push, and rewrite the PR description for the behaviour that changed."
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -21,9 +21,9 @@ Subagent spawns (`Agent` tool) are Claude-native. In Codex, do the exploration a
 
 ## Trigger
 
-`/schovi:address [PR] [--auto]`
+`/schovi:address [PR...] [--auto]`
 
-- `PR`: a PR URL, `#123`, `owner/repo#123`, or nothing (defaults to the PR for the current branch).
+- `PR`: one or more of a PR URL, `#123`, `owner/repo#123`, or nothing (defaults to the PR for the current branch).
 - `--auto`: skip the approval gate and run the whole loop unattended. Any waiver in the invocation counts the same: "auto", "just do it", "no need to ask", "skip approval", "don't wait for me". Don't ask to confirm the waiver.
 
 ## Workflow
@@ -94,7 +94,7 @@ If a comment is a GitHub **suggested change** (```suggestion block), applying it
 Present a single consolidated plan and stop:
 
 ```
-PR #<n> — <title>   (<X> threads, <Y> failing checks)
+PR #<n>: <title>   (<X> threads, <Y> failing checks)
 
 REVIEW COMMENTS
   FIX (change code, reply, resolve)
@@ -103,9 +103,9 @@ REVIEW COMMENTS
        reply: "<what changed and why>"
   DECLINE (no change, reply with evidence, resolve)
     2. <path>:<line>  @<author>: "<comment excerpt>"
-       reply: "<why this needs no change — cite the code/convention>"
+       reply: "<why this needs no change, with the code or convention>"
   SKIP (no change, reply, left unresolved for a human)
-    3. <path>:<line>: <why — needs a product decision / ambiguous / out of scope>
+    3. <path>:<line>: <why: needs a product decision / ambiguous / out of scope>
 CI FAILURES
   A. <check name> (<workflow>)
      cause: <one line>
@@ -169,6 +169,18 @@ If checks are still running, say so; don't block waiting unless the user asked.
 ### Phase 8 — Report
 
 Short summary: threads resolved (with links), CI status (was → now), items skipped and why, and that the description was rewritten. Nothing verbose.
+
+## Several PRs or a stack
+
+1. Run Phases 1 to 3 for each related PR. Skip a PR that has nothing to address. For a stack, get the branches with `gh stack checkout <PR>`, because `gh stack` commands need the stack to be tracked locally.
+2. Present one plan. The Phase 4 gate applies once, to the whole plan.
+3. Finish one PR at a time, from the bottom of the stack up. A ready PR never waits for the rest:
+   - Check out its branch. Fix each issue in the PR that owns it.
+   - Validate against its actual base branch.
+   - Publish, reply, and resolve (Phases 6 and 7).
+   - In a stack, move the PRs above onto the fix: `gh stack rebase --upstack --no-trunk`, then `gh stack push`. The published branch keeps its commits.
+
+Never merge, unless the user asked for it.
 
 ## Error Handling
 

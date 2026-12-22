@@ -1,6 +1,6 @@
 {
   "name": "schovi",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Personal software engineering workflows for PR publishing, review, posting review feedback, addressing PR comments and CI, and debugging.",
   "author": {
     "name": "David Schovanec",

@@ -1,7 +1,7 @@
 {
   "name": "tandem",
-  "version": "1.1.0",
-  "description": "Claude Code and Codex run each other as subagents: start, follow up, wait, read, and stop, with live models and usage limits, plus a cross-model review skill",
+  "version": "1.2.0",
+  "description": "Claude Code and Codex run each other as subagents: start, follow up, wait, read, and stop, with live models and usage limits",
   "author": {
     "name": "David Schovanec",
     "email": "schovi@users.noreply.github.com",
@@ -16,7 +16,6 @@
     "code-review",
     "mcp"
   ],
-  "skills": "./skills/",
   "mcpServers": "./codex.mcp.json",
   "interface": {
     "displayName": "Tandem",
@@ -32,7 +31,7 @@
     "privacyPolicyURL": "https://github.com/schovi/claude-schovi",
     "termsOfServiceURL": "https://github.com/schovi/claude-schovi",
     "defaultPrompt": [
-      "Use $second-opinion to get a review of this branch from Claude."
+      "Ask Claude to check this function."
     ],
     "brandColor": "#F9A03F",
     "screenshots": []

@@ -5,6 +5,21 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## tandem [1.2.0] - 2026-12-22
+
+### Removed
+- `second-opinion` skill. `/schovi:review --with <model>` replaces it, and also covers T3 Code
+
+## schovi [2.2.0] - 2026-12-22
+
+### Added
+- `review --with <model>` adds a second reviewer from the other model family. It uses T3's delegation tools in T3 Code and `tandem` in a terminal
+- `address` handles several related PRs or a `gh stack` in one run
+
+### Changed
+- `publish` uses the base of an existing PR when it updates one
+- `publish` commits only the changes that belong to the work, keeps titles under 72 characters, and writes decisions as `decision: why`
+
 ## tandem [1.1.0] - 2026-12-22
 
 ### Added
