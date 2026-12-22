@@ -55,7 +55,7 @@ Every change must keep both runtimes in sync. Never update one side and leave th
 | review | schovi | `/schovi:review` | Structured code review of PRs, tracker tickets, any source URL, branches, or local files |
 | feedback | schovi | `/schovi:feedback [PR] [--auto]` | Post feedback to a PR as reviewer (findings/comments inline + general, AI-review disclosure in the body, approves by default when every finding is optional, asks when any is Must/Should Fix; your own dictated comments post in your words, AI-drafted ones carry a 🤖 marker) or as author (reply to change-request threads with what changed, evidence-gated, never resolves). Previews before posting unless `--auto` or a waiver phrase in the invocation; outputs as text when no PR link is given |
 | address | schovi | `/schovi:address [PR] [--auto]` | Drive an open PR to green: triage every unresolved review thread (FIX, DECLINE with evidence, or SKIP to a human) and every failing CI job, implement on approval (or unattended with `--auto` or a waiver phrase in the invocation), then reply with what changed or why not and resolve the threads it addressed (FIX + DECLINE). Gates before touching code; delegates commit/push/description rewrite to `/schovi:publish`; never resolves a SKIP or an unfixed thread |
-| debug | schovi | `/schovi:debug` | Root cause analysis with fix proposal via debug-executor, from a ticket, GitHub reference, observability or any other source URL, stack-trace file, or error text |
+| debug | schovi | `/schovi:debug` | Root cause analysis with fix proposal, traced in the main context, from a ticket, GitHub reference, observability or any other source URL, stack-trace file, or error text |
 | jira-auto-detector | schovi | auto-detect only | Fetch Jira context when issues are mentioned |
 | datadog-auto-detector | schovi | auto-detect only | Fetch Datadog context when observability resources are mentioned |
 | gh-pr-auto-detector | schovi | auto-detect only | Fetch GitHub PR context when PRs are mentioned |
@@ -74,14 +74,9 @@ Workflow discovery is conservative because the plugin may be installed outside i
 
 ## Subagents
 
-Two kinds:
+Analyzers fetch and condense external data: a URL or ID goes in, a condensed summary comes out.
 
-| Type | Purpose | Input | Output |
-|------|---------|-------|--------|
-| **Analyzer** | Fetch and condense external data | URL/ID | condensed summary |
-| **Executor** | Run a complete workflow (fetch + explore + generate) in isolation | problem reference | formatted result |
-
-Commands are thin wrappers: parse arguments → spawn subagent → handle output. Executors spawn analyzers and Explore/Plan subagents inside their own isolated context, so the main context only sees the final formatted output, never the intermediate exploration.
+Commands are thin wrappers: parse arguments → spawn subagent → handle output.
 
 ### Registry and Token Budgets (strict)
 
@@ -90,12 +85,11 @@ Commands are thin wrappers: parse arguments → spawn subagent → handle output
 | `schovi:jira-analyzer:jira-analyzer` | sonnet | Fetch & summarize Jira issues | 1000 |
 | `schovi:gh-pr-reviewer:gh-pr-reviewer` | haiku | Fetch GitHub PRs for review, diff intact | 15000 normal, 3000 oversized (>150 files or >20k lines, diff omitted) |
 | `schovi:datadog-analyzer:datadog-analyzer` | sonnet | Fetch & summarize Datadog data | 1200 |
-| `schovi:debug-executor:debug-executor` | inherit | Execute debug workflow | 2500 |
 | `codex:codex-runner:codex-runner` | haiku | Dispatch one `codex-delegate.sh` run, enforce `-x` contract markers, bounded resume (max 2, progress-gated, print-only deltas), return the final message verbatim under a verdict line | passthrough — the codex prompt's output contract is the cap |
 
 Never return raw payloads to the main context. Condense analyzer output; `gh-pr-reviewer` is the exception, since a summarized diff can't be reviewed.
 
-Every agent carries an explicit `model:` in its AGENT.md frontmatter, because the default is inherit and a session on the largest model would otherwise pay top tier for a `gh` passthrough. Pin the cheapest tier that does the job: `haiku` for mechanical fetch and passthrough with no judgment, `sonnet` for fetch-and-condense, `inherit` when the agent makes design or root-cause calls. The Codex twins omit it and `sync-codex-agents.py` ignores the key, so the pin is Claude-only and needs no twin regeneration. Task files carry the same idea one level up: an optional `model:` metadata line lets `/workflow:groom` route a mechanical task's isolated `run` worker to a cheaper tier.
+Every agent carries an explicit `model:` in its AGENT.md frontmatter, because the default is inherit and a session on the largest model would otherwise pay top tier for a `gh` passthrough. Pin the cheapest tier that does the job: `haiku` for mechanical fetch and passthrough with no judgment, `sonnet` for fetch-and-condense, `inherit` when the agent makes design calls. The Codex twins omit it and `sync-codex-agents.py` ignores the key, so the pin is Claude-only and needs no twin regeneration. Task files carry the same idea one level up: an optional `model:` metadata line lets `/workflow:groom` route a mechanical task's isolated `run` worker to a cheaper tier.
 
 Write agents and skills for a model that already verifies its own work and delegates readily. No self-verification checklists, no per-section token budgets, no "❌ NEVER / ✅ ALWAYS" blocks, no templated error messages for every failure mode, no ASCII banners or self-reported token counts. State the contract and the judgment calls; let the model handle the rest. Prefer one subagent over a chain, and never spawn one to check another's work.
 
@@ -103,16 +97,16 @@ Write agents and skills for a model that already verifies its own work and deleg
 
 Subagent types use **three-part format** `plugin:parent:agent`:
 
-- All current agents live under `agents/`, so the parent segment repeats the agent name: `plugin:agent:agent`, e.g. `schovi:jira-analyzer:jira-analyzer`, `schovi:debug-executor:debug-executor`
+- All current agents live under `agents/`, so the parent segment repeats the agent name: `plugin:agent:agent`, e.g. `schovi:jira-analyzer:jira-analyzer`
 - An agent bundled inside a skill folder (none today) would register as `plugin:skill:agent`
 
-`schovi:debug-executor` (two-part) and `schovi:jira-auto-detector:jira-analyzer` (skill-based name for a standalone agent) are both wrong and fail to spawn. Always use the registered three-part identifier.
+`schovi:jira-analyzer` (two-part) and `schovi:jira-auto-detector:jira-analyzer` (skill-based name for a standalone agent) are both wrong and fail to spawn. Always use the registered three-part identifier.
 
 ## Conventions
 
 - Code references use `file:line` format: `src/api/controller.ts:123`, not just the path
 - New workflows go in `plugins/<name>/skills/<skill>/SKILL.md`; new agents in `plugins/<name>/agents/<agent>/AGENT.md`
-- Naming: `-analyzer` suffix for data fetchers, `-executor` suffix for workflow executors, `-auto-detector` suffix for auto-detection skills, `-verifier` suffix for report-only quality gates
+- Naming: `-analyzer` suffix for data fetchers, `-auto-detector` suffix for auto-detection skills, `-verifier` suffix for report-only quality gates
 - Source-specific integration steps inside a generic skill live in `references/*.md` within the skill folder, read only when that input type is detected. Integration steps shared by several skills live one level up, in `plugins/<name>/references/*.md`. Each reference file must include a graceful-degradation path so the skill never blocks when the integration is unavailable
 - Text posted for other people (review comments, thread replies, PR descriptions) follows `plugins/schovi/references/writing.md`: point first, no praise or filler, weight stated in the sentence
 - No vendor host, tenant, project key, or account is hardcoded anywhere in a plugin. Examples use placeholders (`PROJ-123`, `https://<site>.atlassian.net/...`, `owner/repo#123`), and a real host is resolved at runtime from the user's input, repo config, or the MCP's own site listing. `plugins/schovi/references/sources.md` owns that resolution order

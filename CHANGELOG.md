@@ -5,6 +5,14 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## schovi [1.29.0] - 2026-12-22
+
+### Changed
+- `debug` traces the root cause in the main context instead of spawning a subagent. The proposal has no token cap
+
+### Removed
+- `debug-executor` agent and its Codex twin. Its instructions moved into the `debug` skill
+
 ## schovi [1.28.0] - 2026-12-03
 
 ### Added

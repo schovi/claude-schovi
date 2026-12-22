@@ -7,99 +7,57 @@ user-invocable: true
 
 # Debug Skill
 
-Structured debugging: parse a problem reference, run root cause analysis in isolated context via the debug-executor subagent, present the fix proposal.
+Structured debugging: parse a problem reference, trace the root cause in this context, present the fix proposal.
 
 Conversational observability questions ("what's the error rate of X?", a pasted Datadog URL with no debug request) belong to the `datadog-auto-detector` skill, not this one.
 
-## Codex Compatibility
+Codex: when a named analyzer subagent is unavailable, follow the matching `../../agents/<name>/AGENT.md` directly.
 
-If a Claude-style custom subagent is unavailable, execute the workflow directly with available Codex tools. Use `plugins/schovi/agents/debug-executor/AGENT.md` plus `plugins/schovi/references/sources.md` and the matching analyzer AGENT.md as reference instructions. For codebase exploration, use Codex's available exploration tools or built-in subagents.
+Take one argument: a ticket key, GitHub PR or issue, any other URL, a file with an error log or stack trace, or an error description. If none is given, ask for one.
 
-## Trigger
+## 1. Get the problem
 
-- User invokes `/schovi:debug <arg>`
-- User says "debug this issue", "find the root cause", "investigate this bug"
+Classify the reference and fetch what you need:
 
----
+| Reference | Action |
+|---|---|
+| Ticket key (`PROJ-123`) | `schovi:jira-analyzer:jira-analyzer` |
+| Datadog URL | `schovi:datadog-analyzer:datadog-analyzer` |
+| GitHub PR or issue | `schovi:gh-pr-reviewer:gh-pr-reviewer` |
+| Any other URL | the MCP server owning that host, else WebFetch |
+| Error text, stack trace, file path | read it directly |
 
-## Workflow
+`../../references/sources.md` has the full resolution rules: how to turn a bare ticket key into a URL without guessing a host, and how to match an arbitrary URL to a connected MCP server.
 
-### Phase 1: Argument Parsing
+Pull out the error, the stack trace, how it reproduces, and how bad it is. If the fetch fails, work from the reference text and say in the output that external context was unavailable.
 
-Parse single positional argument (or none). Detect input type in this order:
+## 2. Find the root cause
 
-1. **GitHub PR**: URL, `owner/repo#123`, or `#123` containing "pull"
-2. **GitHub Issue**: URL or `owner/repo#123` containing "issues"
-3. **File path**: Path exists and is a file (error log, stack trace)
-4. **Ticket key**: Matches `[A-Z][A-Z0-9]{1,9}-\d{1,6}` (e.g. PROJ-123, ABC-456)
-5. **URL**: Anything else starting with `http` (observability vendor, doc, dashboard, incident page)
-6. **Plain text**: Everything else (error description)
+Read the code and trace it yourself. Start where the stack trace lands, work backwards to where the bad state originated, and keep going until you can name the actual cause rather than the place it surfaced.
 
-Store: `INPUT_TYPE` and `INPUT_VALUE`. The executor resolves the reference through the plugin's `../../references/sources.md`, so any host works, not a fixed list of vendors.
+What you're after:
 
-**At least one input source required.** If none provided, ask for a ticket key, a link to the failure (issue, dashboard, incident), or an error description.
+- **Where it breaks and why**: the line, and the immediate cause (null, wrong type, missing guard, wrong branch)
+- **How execution gets there**: entry point through to the failure, with `file:line` at each hop and a note on where the data goes wrong
+- **The root cause**: not the symptom. Categorize it (logic, data, timing, integration, config) and say what condition triggers it and why nothing caught it earlier
+- **Blast radius**: which other paths hit the same code, whether data can be corrupted, whether the error is handled anywhere
+- **Where the fix goes**: `file:line`, what kind of change, and what else that change touches
 
-### Phase 2: Execute Debug (Isolated Context)
+Grep for every caller of the function you're proposing to change. A guard in the shared function usually beats a guard in each caller, and patching only the path in the report leaves the siblings broken.
 
-Spawn debug-executor subagent to perform ALL debugging work in isolated context.
+Delegate only if the codebase is large enough that finding the relevant files is itself the hard part. One subagent, not a chain.
 
-```
-Agent tool configuration:
-  subagent_type: "schovi:debug-executor:debug-executor"
-  description: "Execute debug workflow"
-  prompt: |
-    PROBLEM REFERENCE: [INPUT_VALUE]
+## 3. Present the proposal
 
-    CONFIGURATION:
-    - identifier: [auto-detect from INPUT_VALUE or generate slug]
-    - severity: [auto-detect or "Medium"]
-    - input_type: [INPUT_TYPE]
+Show it in the terminal, `file:line` throughout:
 
-    Execute complete debugging workflow:
-    1. Fetch external context for the reference if applicable (per plugins/schovi/references/sources.md)
-    2. Deep debugging & root cause analysis (Explore subagent, very thorough mode)
-    3. Generate fix proposal (location, code changes, testing, rollout)
+- **Problem**: what fails, for whom, how badly
+- **Root cause**: category, the mechanism, the triggering condition, and the execution path that gets there
+- **Fix**: location, the actual before/after code, and the side effects of applying it
+- **Testing**: the specific cases that would have caught this, and how to confirm the fix
+- **Rollout**: how it ships and how it rolls back, when that isn't obvious
 
-    Return structured fix proposal (~1500-2500 tokens).
-```
-
-**Expected output**: Complete structured fix proposal markdown (~1500-2500 tokens) with problem summary, root cause with execution flow, fix proposal with code changes, testing strategy, rollout plan. All file references in file:line format.
-
-### Phase 3: Terminal Output
-
-Display the fix proposal directly in terminal:
-
-```markdown
-# Debug Complete: [identifier]
-
-Root cause analysis and fix proposal ready.
-
-## Root Cause
-
-[Extract root cause summary - 2-3 sentences]
-
-## Fix Location
-
-[Extract fix location - file:line]
-
-## Fix Proposal
-
-[Full fix proposal from executor output]
-
-## Next Steps
-
-Ready to implement the fix.
-```
-
----
-
-## Error Handling
-
-- **No input provided**: Ask user for a ticket key, a source URL, or an error description
-- **Invalid format**: Report error, show format examples
-- **File not found**: Report error, ask for correct path
-- **Executor failed**: Report error with details from subagent
-- **External fetch failed** (any source inside executor): Report error, suggest checking auth or MCP server config
+If you could not establish the root cause, say that plainly and describe what you ruled out and what you'd need to go further. A confident wrong diagnosis costs more than an honest incomplete one.
 
 ## Example Usage
 

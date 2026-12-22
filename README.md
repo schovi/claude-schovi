@@ -51,7 +51,6 @@ Each agent is pinned to the cheapest tier that does its job (Claude only; Codex 
 | `jira-analyzer` | sonnet | Jira issue → ~1k token summary |
 | `gh-pr-reviewer` | haiku | GitHub PR (diff, reviews, CI) → max 15k token summary |
 | `datadog-analyzer` | sonnet | Datadog logs/traces/metrics → ~1.2k token summary |
-| `debug-executor` | inherit | Full debug workflow (fetch + explore + diagnose) → ~2.5k token result |
 
 ### Subagents (codex)
 

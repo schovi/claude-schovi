@@ -2,7 +2,7 @@
 
 Read this when a skill received a source reference and needs the content behind it. It isolates every integration so the main skill flows stay generic: a repo with no issue tracker, no observability vendor, and no doc tool never executes any of it.
 
-Callers: `/schovi:publish`, `/schovi:review`, `/schovi:debug`, `schovi:debug-executor:debug-executor`. From a skill folder the path is `../../references/sources.md`.
+Callers: `/schovi:publish`, `/schovi:review`, `/schovi:debug`. From a skill folder the path is `../../references/sources.md`.
 
 ## 1. Classify the reference
 
