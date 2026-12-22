@@ -2,7 +2,7 @@
 
 Instructions for agents that work in this repository. `CLAUDE.md` imports this file.
 
-The repo is one marketplace, `schovi-workflows`, for Claude Code and Codex. It has three plugins under `plugins/`: `schovi`, `homebrew`, and `codex`. [README.md](README.md) lists the skills and agents. Each `SKILL.md` and `AGENT.md` owns its own behavior, so do not repeat it here.
+The repo is one marketplace, `schovi-workflows`, for Claude Code and Codex. It has four plugins under `plugins/`: `schovi`, `homebrew`, `pencil`, and `codex`. [README.md](README.md) lists the skills and agents. Each `SKILL.md` and `AGENT.md` owns its own behavior, so do not repeat it here.
 
 Do not rename the marketplace or a plugin. Installed setups refer to those names.
 
@@ -14,6 +14,7 @@ Do not rename the marketplace or a plugin. Installed setups refer to those names
 | Manifest | `plugins/<name>/.claude-plugin/plugin.json` | `plugins/<name>/.codex-plugin/plugin.json` |
 | Skills | `plugins/<name>/skills/<skill>/SKILL.md` | same files |
 | Agents | `plugins/<name>/agents/<agent>/AGENT.md` | generated `agent.toml` next to it |
+| MCP servers | `mcpServers` in `plugin.json` | `plugins/<name>/codex.mcp.json`, named in `plugin.json` |
 
 References that several skills share live in `plugins/<name>/references/`.
 

@@ -1,0 +1,40 @@
+{
+  "name": "pencil",
+  "version": "1.0.0",
+  "description": "Design in pen.dev (Pencil) .pen files: board workflow skill plus the pencil MCP server, enabled per repo",
+  "author": {
+    "name": "David Schovanec",
+    "email": "schovi@users.noreply.github.com",
+    "url": "https://github.com/schovi"
+  },
+  "homepage": "https://github.com/schovi/claude-schovi",
+  "repository": "https://github.com/schovi/claude-schovi",
+  "license": "MIT",
+  "keywords": [
+    "pencil",
+    "pen.dev",
+    "design",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Pencil Design",
+    "shortDescription": "Design in pen.dev .pen files, enabled per repo",
+    "longDescription": "Board workflow for a repo's pen.dev design file: open it safely, draw Next versions and alternatives, and keep current boards in step with the code. Carries the pencil MCP server, so only repos that enable the plugin load it.",
+    "developerName": "David Schovanec",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/schovi/claude-schovi",
+    "privacyPolicyURL": "https://github.com/schovi/claude-schovi",
+    "termsOfServiceURL": "https://github.com/schovi/claude-schovi",
+    "defaultPrompt": [
+      "Use $design to draw a Next version of a screen in this repo's .pen file."
+    ],
+    "brandColor": "#F9A03F",
+    "screenshots": []
+  }
+}

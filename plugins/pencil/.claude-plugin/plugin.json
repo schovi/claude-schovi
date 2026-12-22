@@ -1,0 +1,20 @@
+{
+  "name": "pencil",
+  "version": "1.0.0",
+  "description": "Design in pen.dev (Pencil) .pen files: board workflow skill plus the pencil MCP server, enabled per repo",
+  "author": {
+    "name": "David Schovanec",
+    "email": "schovi@users.noreply.github.com"
+  },
+  "mcpServers": {
+    "pencil": {
+      "command": "/Applications/Pen.app/Contents/Resources/app.asar.unpacked/out/mcp-server-darwin-arm64",
+      "args": [
+        "--app",
+        "desktop",
+        "--agent",
+        "claudeCodeCLI"
+      ]
+    }
+  }
+}
