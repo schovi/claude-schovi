@@ -34,7 +34,7 @@
     {
       "name": "tandem",
       "description": "Claude Code and Codex run each other as subagents: start, follow up, wait, read, and stop, with live models and usage limits, plus a cross-model review skill",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "source": "./plugins/tandem"
     }
   ]

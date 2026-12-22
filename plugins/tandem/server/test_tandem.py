@@ -7,9 +7,12 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(tempfile.mkdtemp(prefix="tandem-test-", dir=Path.home() / ".cache")).resolve()
 os.environ["TANDEM_STATE"] = str(ROOT / "state")
+for name in ("TANDEM_CLAUDE", "TANDEM_CODEX", "TANDEM_CHILD"):
+    os.environ.pop(name, None)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 import tandem  # noqa: E402
@@ -102,6 +105,31 @@ class TandemTest(unittest.TestCase):
         text = tandem.start("codex", "crash", str(self.project))
         self.assertIn("| failed |", text)
         self.assertIn("boom", text)
+
+    def test_each_client_sees_only_the_other_agent(self):
+        self.addCleanup(setattr, tandem, "caller", None)
+        for client, target, own in (("claude-code", "Codex", "Claude"), ("codex-mcp-client", "Claude", "Codex")):
+            text = tandem.handle("initialize", {"clientInfo": {"name": client}})["instructions"]
+            self.assertIn(f"Runs {target} as a subagent", text)
+            self.assertIn(f"runs {own}, use your native", text)
+            start = tandem.handle("tools/list", {})["tools"][0]
+            self.assertNotIn("agent", start["inputSchema"]["properties"])
+            self.assertNotIn(own, json.dumps(start))
+            self.assertIn("- good (low, high)", start["inputSchema"]["properties"]["model"]["description"])
+            call = {"name": "start", "arguments": {"prompt": "hi", "directory": str(self.project)}}
+            self.assertIn(f"[{target.lower()}-", tandem.handle("tools/call", call)["content"][0]["text"])
+        tandem.handle("initialize", {"clientInfo": {"name": "other"}})
+        self.assertIn("agent", tandem.handle("tools/list", {})["tools"][0]["inputSchema"]["required"])
+
+    def test_launcher_replaces_the_cli_and_gets_no_switches_of_this_session(self):
+        script = ROOT / "launch"
+        script.write_text('#!/bin/sh\necho "launcher ${ENABLE_CLAUDEAI_MCP_SERVERS-unset} $TANDEM_CHILD" >&2\nexit 1\n')
+        script.chmod(0o755)
+        with mock.patch.dict(os.environ, TANDEM_CLAUDE=str(script), ENABLE_CLAUDEAI_MCP_SERVERS="false"):
+            self.assertIn("launcher unset 1", tandem.start("claude", "x", str(self.project)))
+        with mock.patch.dict(os.environ, TANDEM_CODEX="/does/not/exist"):
+            with self.assertRaisesRegex(tandem.TandemError, "/does/not/exist"):
+                tandem.start("codex", "x", str(self.project))
 
     def test_rejects_bad_input(self):
         for arguments in ({"model": "old"}, {"effort": "huge"}, {"directory": "relative"}, {"directory": "/does/not/exist"}):

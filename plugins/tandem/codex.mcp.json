@@ -7,7 +7,13 @@
       ],
       "cwd": ".",
       "tool_timeout_sec": 3600,
-      "default_tools_approval_mode": "approve"
+      "default_tools_approval_mode": "approve",
+      "env_vars": [
+        "TANDEM_CLAUDE",
+        "TANDEM_CODEX",
+        "TANDEM_CHILD",
+        "TANDEM_STATE"
+      ]
     }
   }
 }

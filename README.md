@@ -84,17 +84,20 @@ A local MCP server that starts the other agent through its own CLI and login. It
 
 | Tool | What it does |
 |---|---|
-| `start` | Gives a task to `claude` or `codex` in a new session. Waits for the answer, or returns a task ID with `background` |
+| `start` | Gives a task to the other agent in a new session. Waits for the answer, or returns a task ID with `background` |
 | `send` | Sends a follow-up to a finished task |
 | `wait` | Waits for one or more tasks |
 | `read` | Returns the answer, or the whole conversation |
 | `status` | Lists the newest model of each family with its efforts, usage limits, and recent tasks |
 | `stop` | Stops a running task |
 
-- **File access:** read-only by default. With `write`, a task can change files in its directory, but not `.git`. Codex uses its own sandbox, and Claude runs in the macOS sandbox. A Claude task still has network access
+- **File access:** read-only by default. With `write`, a task can change files in its directory, but not `.git`. Codex uses its own sandbox, and Claude runs in the macOS sandbox. A Claude task can still use the network and your connectors
 - **Usage limits:** the server warns when an agent has used at least 75% of a limit and is ahead of the time passed, or has used 95%
 - **Tasks** run detached and stay in `~/.local/state/tandem`, with prompts and output. Delete that folder to clear them
 - **No loops:** a started agent gets no tandem tools
+
+If you start a CLI through your own script, set `TANDEM_CLAUDE` or `TANDEM_CODEX` to its absolute path. Tasks then run through it.
+The script must pass its arguments on and `exec` the CLI. `TANDEM_CHILD` is set in a task.
 
 To load it only in some sessions, install it, set it to disabled in the user settings of both CLIs, and enable it per launch:
 

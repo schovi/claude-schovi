@@ -5,6 +5,16 @@ All notable changes to the Schovi Workflow Plugin will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## tandem [1.1.0] - 2026-12-22
+
+### Added
+- `TANDEM_CLAUDE` and `TANDEM_CODEX` name a script that starts the CLI, so a task gets the same setup as a normal session
+
+### Changed
+- Claude Code sees only Codex, and Codex sees only Claude: the instructions and `start` name the other agent and list its models and efforts
+- `start` needs no `agent` when the client is Claude Code or Codex
+- A Claude task uses the claude.ai connectors that a normal session has, instead of none
+
 ## tandem [1.0.0] - 2026-12-22
 
 ### Added

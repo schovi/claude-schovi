@@ -22,8 +22,18 @@ STATE = Path(os.environ.get("TANDEM_STATE") or HOME / ".local/state/tandem")
 IS_CHILD = "TANDEM_CHILD" in os.environ
 DAY = 86400
 
-INSTRUCTIONS = """Runs the other coding agent (Claude Code or Codex) as a subagent, with its own context and usage limit.
-Use it for a second opinion from another model family, or to hand over heavy, well-specified work.
+VERSION = json.loads((Path(__file__).parent.parent / ".claude-plugin/plugin.json").read_text())["version"]
+
+NAMES = {"claude": "Claude", "codex": "Codex"}
+OTHER = {"claude": "codex", "codex": "claude"}
+# The name that each client sends in `initialize`.
+CLIENTS = {"claude-code": "claude", "codex-mcp-client": "codex"}
+NETWORK = {
+    "claude": "Read-only covers files only: a Claude task can still use the network and the connectors of the user, so say in the prompt what it must not send or post.",
+    "codex": "A read-only Codex task has no network in its shell. Save remote content, such as a PR diff, to a file and pass the path.",
+}
+INSTRUCTIONS = """Runs {target} as a subagent, with its own context and usage limit.
+Use it when the user asks for {target}, for a second opinion from another model family, or to hand over heavy, well-specified work.
 It sees nothing of this session: give it a self-contained prompt with paths, constraints, and what to return.
 Skip it for small questions. Each task costs about 20,000 input tokens to start.
 Tasks are read-only unless you set `write`. No task can commit. Check its claims and its diff before you rely on them."""
@@ -36,19 +46,25 @@ class TandemError(Exception):
 # --- Models and usage limits ---
 
 
+def launcher(agent):
+    """A user who starts the CLI through a script names it here, so that a task gets the same setup."""
+    return os.environ.get(f"TANDEM_{agent.upper()}")
+
+
 def binary(agent):
-    path = shutil.which(agent) or str(HOME / ".local/bin" / agent)
+    path = launcher(agent) or shutil.which(agent) or str(HOME / ".local/bin" / agent)
     if not os.access(path, os.X_OK):
-        raise TandemError(f"The {agent} CLI is not installed.")
+        raise TandemError(f"Cannot run {agent}: {path} is missing or not executable.")
     return path
 
 
 def child_environment():
     # REX_*: a started agent would otherwise rename the terminal session of the user.
     parent_only = {"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_SSE_PORT", "CLAUDE_EFFORT"}
+    if launcher("claude"):
+        # The script sets these for the directory of this session, and a task can run in another one.
+        parent_only |= {"ENABLE_CLAUDEAI_MCP_SERVERS", "CLAUDE_CODE_DISABLE_ARTIFACT"}
     environment = {k: v for k, v in os.environ.items() if k not in parent_only and not k.startswith("REX_")}
-    # Connectors add about 30,000 tokens to every task.
-    environment.setdefault("ENABLE_CLAUDEAI_MCP_SERVERS", "false")
     environment.update(TANDEM_CHILD="1", GIT_OPTIONAL_LOCKS="0")
     return environment
 
@@ -120,7 +136,8 @@ def claude_info():
                "--no-session-persistence"]
     start, usage = (reply["response"].get("response") or {} for reply in converse(command, [ask("initialize"), ask("get_usage")]))
     # The CLI marks older versions as overflow.
-    models = [{"id": model["value"], "description": model.get("displayName", ""), "efforts": model.get("supportedEffortLevels", [])}
+    models = [{"id": model["value"], "description": f"{model.get('displayName', '')}. {model.get('description', '')}",
+               "efforts": model.get("supportedEffortLevels", [])}
               for model in start.get("models", []) if model["value"] != "default" and not model.get("overflow")]
     windows = []
     for key, entry in (usage.get("rate_limits") or {}).items():
@@ -170,13 +187,12 @@ def describe_limit(limit, now):
 
 def limit_note(found, now):
     low = {agent: [describe_limit(limit, now) for limit in entry["limits"] if is_low(limit, now)] for agent, entry in found.items()}
-    names = {"claude": "Claude", "codex": "Codex"}
-    note = "\n".join(f"{names[agent]} is running low: {'; '.join(limits)}." for agent, limits in low.items() if limits)
+    note = "\n".join(f"{NAMES[agent]} is running low: {'; '.join(limits)}." for agent, limits in low.items() if limits)
     tight = [agent for agent in low if low[agent]]
     if len(tight) == 1:
-        other = "codex" if tight[0] == "claude" else "claude"
+        other = OTHER[tight[0]]
         if found[other]["limits"]:
-            note += f"\nPrefer {names[other]} for heavy, well-specified work. Use {names[tight[0]]} only where it is needed."
+            note += f"\nPrefer {NAMES[other]} for heavy, well-specified work. Use {NAMES[tight[0]]} only where it is needed."
     return note
 
 
@@ -418,12 +434,17 @@ def read(task, conversation=False):
     return f"{report(task).splitlines()[0]}\n\n{text}"
 
 
+def model_lines(entry):
+    return [f"- {model['id']} ({', '.join(model['efforts'])}): {model['description']}" for model in entry["models"]]
+
+
 def status():
     now, found, lines = time.time(), info(300), []
     for agent, entry in found.items():
         lines.append(f"## {agent}")
         lines += [f"Not available: {entry['error']}"] if "error" in entry else []
-        lines += [f"- {model['id']} ({', '.join(model['efforts'])}): {model['description']}" for model in entry["models"]]
+        lines += [f"- Runs with: {binary(agent)}"] if launcher(agent) else []
+        lines += model_lines(entry)
         lines += [f"- Usage: {describe_limit(limit, now)}" for limit in entry["limits"]]
     recent = sorted(STATE.glob("*/task.json"), key=lambda path: path.stat().st_mtime, reverse=True)[:10]
     lines += ["## Recent tasks"] + [f"- {task['id']} | {state_of(task)[0]} | {task['directory']} | {task['title']!r}"
@@ -482,22 +503,50 @@ TOOLS = {
 # --- MCP over stdio ---
 
 
+caller = None  # Set by `initialize`. Stays None for an unknown client, which then chooses the agent itself.
+
+
+def instructions():
+    other = OTHER.get(caller)
+    lines = [INSTRUCTIONS.format(target=NAMES.get(other, "Claude or Codex"))]
+    if other:
+        lines += [NETWORK[other], f"For a subagent that runs {NAMES[caller]}, use your native subagents."]
+    return "\n".join(lines + ([limit_note(info(3600), time.time())])).strip()
+
+
+def tool_definitions():
+    other = OTHER.get(caller)
+    definitions = []
+    for name, (_, description, fields, required, read_only) in TOOLS.items():
+        if name == "start" and other:
+            description = description.replace("Claude or Codex", NAMES[other])
+            models = "\n".join(model_lines(info(DAY)[other]))
+            model = field("string", f"{NAMES[other]} model ID. Default: the CLI's own default. Models, with their efforts:\n{models}")
+            fields = {**{key: value for key, value in fields.items() if key != "agent"}, "model": model,
+                      "effort": field("string", "An effort that the model supports. Default: the CLI's own default.")}
+            required = [key for key in required if key != "agent"]
+        definitions.append({"name": name, "description": description, "annotations": {"readOnlyHint": read_only},
+                            "inputSchema": {"type": "object", "properties": fields, "required": required, "additionalProperties": False}})
+    return definitions
+
+
 def handle(method, params):
+    global caller
     if method == "initialize":
-        note = "" if IS_CHILD else limit_note(info(3600), time.time())
+        caller = CLIENTS.get(params.get("clientInfo", {}).get("name"))
         return {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
-                "serverInfo": {"name": "tandem", "version": "1.0.0"}, "instructions": f"{INSTRUCTIONS}\n{note}".strip()}
+                "serverInfo": {"name": "tandem", "version": VERSION}, "instructions": "" if IS_CHILD else instructions()}
     if method == "tools/list":
         # An agent that tandem started must not start more agents.
-        return {"tools": [] if IS_CHILD else [
-            {"name": name, "description": description, "annotations": {"readOnlyHint": read_only},
-             "inputSchema": {"type": "object", "properties": fields, "required": required, "additionalProperties": False}}
-            for name, (_, description, fields, required, read_only) in TOOLS.items()]}
+        return {"tools": [] if IS_CHILD else tool_definitions()}
     if method == "tools/call":
         try:
             if IS_CHILD or params.get("name") not in TOOLS:
                 raise TandemError("This tool is not available.")
-            text, failed = TOOLS[params["name"]][0](**(params.get("arguments") or {})), False
+            arguments = params.get("arguments") or {}
+            if params["name"] == "start" and caller:
+                arguments = {"agent": OTHER[caller], **arguments}
+            text, failed = TOOLS[params["name"]][0](**arguments), False
         except (TandemError, TypeError, OSError) as error:
             text, failed = str(error), True
         return {"content": [{"type": "text", "text": text}], "isError": failed}

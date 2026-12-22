@@ -9,7 +9,7 @@ The other agent reviews alone. It sees nothing of this session, so it cannot rep
 
 1. **Settle the target:** uncommitted changes, a branch, a commit, or a PR. The default is the current branch and its uncommitted changes.
 2. **PR only:** save the description and the diff to a temporary folder with `gh`, because a read-only Codex task has no network. Give the reviewer both paths. If the PR branch is not checked out, tell it to rely on the diff.
-3. **Call `start`** with the other agent, the absolute repo path, and high effort. Leave the model at its default unless the user names one. Keep it read-only. Prompt:
+3. **Call `start`** with the absolute repo path and high effort. Leave the model at its default unless the user names one. Keep it read-only. Prompt:
 
    > Use the `review` skill of the `schovi` plugin on `<target>`. Do not post anything and do not change files. The change should `<intent, in one or two sentences>`. Return every finding with its file and line, the trigger, the consequence, and the smallest fix. Then list what you could not verify.
 
